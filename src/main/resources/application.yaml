@@ -1,0 +1,31 @@
+spring:
+  application:
+    name: xin-yu-mall
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/xinyumall?useSSL=false&serverTimezone=Asia/Shanghai
+    username: root
+    password: wcw050916
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update   # 自动建表，开发环境用 update
+    show-sql: true
+
+mybatis-plus:
+  configuration:
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      id-type: auto
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+server:
+  port: 8090
+  address: 127.0.0.1   # 可选，默认localhost
+
+jwt:
+  secret: "12345678901234567890123456789012"  # 签名密钥，至少32字节
+  expiration: 3600000                        # 1小时，单位毫秒
+  prefix: "Bearer "                           # token前缀
