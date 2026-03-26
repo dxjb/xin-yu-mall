@@ -17,7 +17,7 @@ public class WebConfig implements WebMvcConfigurer {
         registry.addInterceptor(loginInterceptor)
                 .addPathPatterns("/**")
                 .excludePathPatterns("/mall/user/login",
-                        "/mall/user/register",
-                        "/mall/user/checkCode");
+                        "/mall/user/login/register",
+                        "/mall/user/login/checkCode");
     }
 }

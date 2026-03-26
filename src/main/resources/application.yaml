@@ -28,4 +28,4 @@ server:
 jwt:
   secret: "12345678901234567890123456789012"  # 签名密钥，至少32字节
   expiration: 3600000                        # 1小时，单位毫秒
-  prefix: "Bearer "                           # token前缀
+  prefix: ""                         # token前缀

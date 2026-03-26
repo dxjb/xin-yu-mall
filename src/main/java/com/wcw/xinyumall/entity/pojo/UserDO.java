@@ -1,6 +1,7 @@
 package com.wcw.xinyumall.entity.pojo;
 
 import com.baomidou.mybatisplus.annotation.*;
+import io.swagger.models.auth.In;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -30,4 +31,8 @@ public class UserDO {
     private LocalDateTime createTime;
     @TableField(value = "update_time",fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updateTime;
+    @TableField(value = "gender",fill = FieldFill.INSERT)
+    private Integer gender;
+    @TableField("image")
+    private String image;
 }

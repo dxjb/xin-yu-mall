@@ -32,7 +32,6 @@ public class JwtUtil {
      */
     public String generateToken(Long userId) {
         SecretKey key = Keys.hmacShaKeyFor(jwtProperties.getSecret().getBytes(StandardCharsets.UTF_8));
-
         return Jwts.builder()
                 .setSubject(String.valueOf(userId))                       // 设置主题
                 .setIssuedAt(new Date())                                  // 签发时间

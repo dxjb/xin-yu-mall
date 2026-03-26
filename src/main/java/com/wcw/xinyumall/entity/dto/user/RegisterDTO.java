@@ -1,20 +1,18 @@
 package com.wcw.xinyumall.entity.dto.user;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 
 @Data
-@Valid
-public class RegisterRequest {
+public class RegisterDTO {
     @Schema(title = "手机号")
-    @NotNull
-    String phone;
+    @NotBlank
+    private String phone;
     @Schema(title = "密码")
-    @NotNull
-    String password;
+    @NotBlank
+    private String password;
     @Schema(title = "验证码")
-    @NotNull
-    String checkCode;
+    @NotBlank
+    private String checkCode;
 }

@@ -25,6 +25,10 @@ public enum ResultCodeEnum {
     USER_NOT_EXIST(1006, "用户不存在"),
     USER_OR_PASSWORD_ERROR(1007, "用户名或密码错误"),
     USER_LOGIN_EXPIR(1008, "用户登录过期"),
+    USER_NICK_NAME_FORMAT_ERROR(1009, "昵称格式错误"),
+    USER_NICK_NAME_EXIST(1010, "昵称已存在"),
+    USER_GENDER_FORMAT_ERROR(1011, "性别格式错误"),
+    USER_PHONE_ERROR(1012, "手机号错误"),
 
     // ===== 系统错误 =====
     SYSTEM_ERROR(500, "系统错误");

@@ -24,18 +24,23 @@ public class LoginInterceptor implements HandlerInterceptor {
 
         String token = request.getHeader("Authorization");
 
-        if (!StringUtils.hasText(token) || !token.startsWith(jwtProperties.getPrefix())) {
+        if (!StringUtils.hasText(token)) {
             response.setStatus(ResultCodeEnum.UNAUTHORIZED.getCode());
             return false;
         }
 
-        Long userId = jwtUtil.parseToken(token.substring(jwtProperties.getPrefix().length()));
+        Long userId = jwtUtil.parseToken(token);
 
-        if (userId == null) {
+        if (userId == null || userId <= 0) {
             response.setStatus(ResultCodeEnum.UNAUTHORIZED.getCode());
             return false;
         }
         ContextUtil.saveUserId(userId);
         return true;
+    }
+
+    @Override
+    public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler, Exception ex) {
+        ContextUtil.remove();
     }
 }
