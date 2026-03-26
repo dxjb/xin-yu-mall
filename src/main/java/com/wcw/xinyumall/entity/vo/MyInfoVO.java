@@ -1,0 +1,15 @@
+package com.wcw.xinyumall.entity.vo;
+
+import lombok.Data;
+
+//TODO:待完善
+@Data
+public class MyInfoVO {
+    private String username;
+    private String nickName;
+    private String phone;
+    private String gender;
+    private String image;
+    private Long status;
+    //地址后面加
+}
