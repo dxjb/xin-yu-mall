@@ -16,19 +16,27 @@ public enum ResultCodeEnum {
     FORBIDDEN(403, "无权限"),
     NOT_FOUND(404, "资源不存在"),
 
-    // ===== 业务错误（自定义）=====
-    PHONE_FORMAT_ERROR(1001, "手机号格式错误"),
-    PASSWORD_FORMAT_ERROR(1002, "密码格式错误"),
-    CHECK_CODE_FORMAT_ERROR(1003, "验证码格式错误"),
-    CHECK_CODE_ERROR(1004, "验证码错误"),
-    USER_EXIST(1005, "用户已存在"),
-    USER_NOT_EXIST(1006, "用户不存在"),
-    USER_OR_PASSWORD_ERROR(1007, "用户名或密码错误"),
-    USER_LOGIN_EXPIR(1008, "用户登录过期"),
-    USER_NICK_NAME_FORMAT_ERROR(1009, "昵称格式错误"),
-    USER_NICK_NAME_EXIST(1010, "昵称已存在"),
-    USER_GENDER_FORMAT_ERROR(1011, "性别格式错误"),
-    USER_PHONE_ERROR(1012, "手机号错误"),
+    // ===== 用户业务错误 =====
+    CHECK_CODE_ERROR(1001, "验证码错误"),
+    USER_EXIST(1002, "用户已存在"),
+    USER_NOT_EXIST(1003, "用户不存在"),
+    USER_OR_PASSWORD_ERROR(1004, "用户名或密码错误"),
+    USER_LOGIN_EXPIR(1005, "用户登录过期"),
+    USER_NICK_NAME_EXIST(1006, "昵称已存在"),
+    USER_PHONE_ERROR(1007, "手机号错误"),
+    USER_REGISTER_FAIL(1008,"用户注册失败"),
+    USER_UPDATE_FAIL(1009, "用户信息修改失败"),
+    USER_DELETE_FAIL(1010, "用户注销失败"),
+
+    // ===== 商品业务错误 =====
+    PRODUCT_NOT_EXIST(2001, "商品不存在"),
+    PRODUCT_EXIST(2002, "商品已存在"),
+    PRODUCT_ON_SALE(2003, "商品已上架"),
+    PRODUCT_OFF_SALE(2004, "商品已下架"),
+    PRODUCT_DELETE_FAIL(2005, "商品删除失败"),
+    PRODUCT_UPDATE_FAIL(2006, "商品信息修改失败"),
+    PRODUCT_ADD_FAIL(2007, "商品添加失败"),
+    PRODUCT_NOT_ON_SALE(2008, "商品未上架"),
 
     // ===== 系统错误 =====
     SYSTEM_ERROR(500, "系统错误");

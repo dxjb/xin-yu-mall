@@ -16,6 +16,9 @@ public class MyMetaObjectHandler implements MetaObjectHandler {
         this.setFieldValByName("deleted", 0, metaObject);
         this.setFieldValByName("status", 1, metaObject);
         this.setFieldValByName("gender", 0, metaObject);
+        this.setFieldValByName("categoryId", -1L, metaObject);
+        this.setFieldValByName("stock", 0L, metaObject);
+        this.setFieldValByName("sales", 0L, metaObject);
     }
 
     @Override

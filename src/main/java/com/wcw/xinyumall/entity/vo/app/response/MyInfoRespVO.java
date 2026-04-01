@@ -1,10 +1,10 @@
-package com.wcw.xinyumall.entity.vo;
+package com.wcw.xinyumall.entity.vo.app.response;
 
 import lombok.Data;
 
 //TODO:待完善
 @Data
-public class MyInfoVO {
+public class MyInfoRespVO {
     private String username;
     private String nickName;
     private String phone;

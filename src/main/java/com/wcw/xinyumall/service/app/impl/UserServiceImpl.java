@@ -1,20 +1,19 @@
-package com.wcw.xinyumall.service.impl;
+package com.wcw.xinyumall.service.app.impl;
 
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.crypto.digest.BCrypt;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.wcw.xinyumall.common.constants.RedisConstsant;
+import com.wcw.xinyumall.common.constants.RedisConstsants;
 import com.wcw.xinyumall.common.enums.ResultCodeEnum;
 import com.wcw.xinyumall.common.exception.BusinessException;
-import com.wcw.xinyumall.common.utils.ContextUtil;
 import com.wcw.xinyumall.common.utils.JwtUtil;
 import com.wcw.xinyumall.common.utils.RedisUtil;
 import com.wcw.xinyumall.entity.pojo.UserDO;
-import com.wcw.xinyumall.entity.vo.MyInfoVO;
-import com.wcw.xinyumall.entity.vo.UserInfoVO;
-import com.wcw.xinyumall.mapper.UserMapper;
-import com.wcw.xinyumall.service.UserService;
+import com.wcw.xinyumall.entity.vo.app.request.*;
+import com.wcw.xinyumall.entity.vo.app.response.MyInfoRespVO;
+import com.wcw.xinyumall.entity.vo.app.response.UserInfoRespVO;
+import com.wcw.xinyumall.mapper.app.UserMapper;
+import com.wcw.xinyumall.service.app.UserService;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -22,7 +21,7 @@ import org.springframework.stereotype.Service;
 import java.util.Random;
 import java.util.UUID;
 
-@Service
+@Service("appUserService")
 @Slf4j
 public class UserServiceImpl extends ServiceImpl<UserMapper, UserDO> implements UserService {
 
@@ -35,33 +34,34 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, UserDO> implements 
     //TODO:待完善
     /**
      * 生成验证码
-     * @param phone
-     * @return
+     * @param checkCodeReqVO 验证码请求参数
+     * @return 验证码
      */
     @Override
-    public String loginCheckCode(String phone){
+    public String loginCheckCode(CheckCodeReqVO checkCodeReqVO){
+        String phone = checkCodeReqVO.getPhone();
         //简单生成验证码,后面完善获取验证码业务
         Random random = new Random();
         int code = 100000 + random.nextInt(900000);
         String checkCode = String.valueOf(code);
-        redisUtil.set(RedisConstsant.USER_LOGIN_CODE + phone, checkCode, RedisConstsant.USER_CODE_TIME, RedisConstsant.USER_CODE_TIME_UNIT);
+        redisUtil.set(RedisConstsants.USER_LOGIN_CODE + phone, checkCode, RedisConstsants.USER_CODE_TIME, RedisConstsants.USER_CODE_TIME_UNIT);
         return checkCode;
     }
 
     /**
      * 用户注册
-     * @param phone
-     * @param password
-     * @param code
-     * @return
+     * @param registerReqVO 注册请求参数
      */
     @Override
-    public void register(String phone, String password, String code){
-        String checkCode = (String) redisUtil.get(RedisConstsant.USER_LOGIN_CODE + phone);
+    public void register(RegisterReqVO registerReqVO){
+        String phone = registerReqVO.getPhone();
+        String code = registerReqVO.getCheckCode();
+        String password = registerReqVO.getPassword();
+        String checkCode = (String) redisUtil.get(RedisConstsants.USER_LOGIN_CODE + phone);
         if (!code.equals(checkCode)){
             throw new BusinessException(ResultCodeEnum.CHECK_CODE_ERROR);
         }
-        redisUtil.delete(RedisConstsant.USER_LOGIN_CODE + phone);
+        redisUtil.delete(RedisConstsants.USER_LOGIN_CODE + phone);
         UserDO user = this.lambdaQuery()
                 .eq(UserDO::getPhone, phone)
                 .eq(UserDO::getDeleted, 0)
@@ -77,17 +77,21 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, UserDO> implements 
         userDO.setUsername(phone);
         //生成随机默认昵称
         userDO.setNickName(UUID.randomUUID().toString().replace("-", "").substring(0,8));
-        this.save(userDO);
+        boolean save = this.save(userDO);
+        if (!save){
+            throw new BusinessException(ResultCodeEnum.USER_REGISTER_FAIL);
+        }
     }
 
     /**
      * 用户登录
-     * @param username
-     * @param password
-     * @return
+     * @param loginReqVO 登录请求参数
+     * @return  token
      */
     @Override
-    public String login(String username, String password){
+    public String login(LoginReqVO loginReqVO){
+        String username = loginReqVO.getUsername();
+        String password = loginReqVO.getPassword();
         UserDO user = this.lambdaQuery()
                 .eq(UserDO::getUsername, username)
                 .eq(UserDO::getDeleted, 0)
@@ -95,7 +99,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, UserDO> implements 
         if (user == null){
             throw new BusinessException(ResultCodeEnum.USER_NOT_EXIST);
         }
-        if (BCrypt.checkpw(user.getPassword(),password)){
+        if (!BCrypt.checkpw(password,user.getPassword())){
             throw new BusinessException(ResultCodeEnum.USER_OR_PASSWORD_ERROR);
         }
         String token = jwtUtil.generateToken(user.getId());
@@ -105,11 +109,13 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, UserDO> implements 
 
     /**
      * 更新用户信息
-     * @param nickName
-     * @param image
+     * @param userUpdateReqVO 更新用户信息请求参数
      */
     @Override
-    public void updateUser(String nickName, String image, Integer gender, Long userId) {
+    public void updateUser(UserUpdateReqVO userUpdateReqVO, Long userId) {
+        String nickName = userUpdateReqVO.getNickName();
+        String image = userUpdateReqVO.getImage();
+        Integer gender = userUpdateReqVO.getGender();
         UserDO user = this.lambdaQuery()
                 .eq(UserDO::getId, userId)
                 .eq(UserDO::getDeleted, 0)
@@ -131,11 +137,15 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, UserDO> implements 
             gender = 0;
         }
         user.setGender(gender);
-        this.updateById(user);
+        boolean update = this.updateById(user);
+        if (!update){
+            throw new BusinessException(ResultCodeEnum.USER_UPDATE_FAIL);
+        }
     }
 
     /**
      * 注销用户
+     * @param userId 用户id
      */
     @Override
     public void deleteUser(Long userId) {
@@ -146,22 +156,25 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, UserDO> implements 
         if (user == null){
             throw new BusinessException(ResultCodeEnum.USER_NOT_EXIST);
         }
-        this.lambdaUpdate()
+        boolean delete = this.lambdaUpdate()
                 .eq(UserDO::getId, userId)
                 .set(UserDO::getPhone, null)
                 .set(UserDO::getUsername, null)
                 .set(UserDO::getNickName, null)
                 .set(UserDO::getDeleted, 1)
                 .update();
+        if (!delete){
+            throw new BusinessException(ResultCodeEnum.USER_DELETE_FAIL);
+        }
     }
 
     /**
      * 获取当前用户信息
-     * @param userId
-     * @return
+     * @param userId 用户id
+     * @return 用户信息
      */
     @Override
-    public MyInfoVO getMyInfo(Long userId) {
+    public MyInfoRespVO getMyInfo(Long userId) {
         UserDO user = this.lambdaQuery()
                 .eq(UserDO::getId, userId)
                 .eq(UserDO::getDeleted, 0)
@@ -169,19 +182,19 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, UserDO> implements 
         if (user == null){
             throw new BusinessException(ResultCodeEnum.USER_NOT_EXIST);
         }
-        MyInfoVO myInfoVO = new MyInfoVO();
-        BeanUtil.copyProperties(user, myInfoVO);
-        myInfoVO.setPhone(new StringBuilder(myInfoVO.getPhone()).replace(3, 7, "****").toString());
-        return myInfoVO;
+        MyInfoRespVO myInfoRespVO = new MyInfoRespVO();
+        BeanUtil.copyProperties(user, myInfoRespVO);
+        myInfoRespVO.setPhone(new StringBuilder(myInfoRespVO.getPhone()).replace(3, 7, "****").toString());
+        return myInfoRespVO;
     }
 
     /**
      * 获取用户信息
-     * @param userId
-     * @return
+     * @param userId  用户
+     * @return 用户信息
      */
     @Override
-    public UserInfoVO getUserInfo(Long userId) {
+    public UserInfoRespVO getUserInfo(Long userId) {
         UserDO user = this.lambdaQuery()
                 .eq(UserDO::getId, userId)
                 .eq(UserDO::getDeleted, 0)
@@ -189,19 +202,20 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, UserDO> implements 
         if (user == null){
             throw new BusinessException(ResultCodeEnum.USER_NOT_EXIST);
         }
-        UserInfoVO userInfoVO = new UserInfoVO();
-        BeanUtil.copyProperties(user, userInfoVO);
-        return userInfoVO;
+        UserInfoRespVO userInfoRespVO = new UserInfoRespVO();
+        BeanUtil.copyProperties(user, userInfoRespVO);
+        return userInfoRespVO;
     }
 
     //TODO:待完善
     /**
      * 修改密码验证码
-     * @param phone
-     * @return
+     * @param checkCodeReqVO 修改密码验证码请求参数
+     * @return 验证码
      */
     @Override
-    public String updatePasswordCheckCode(String phone, Long userId) {
+    public String updatePasswordCheckCode(CheckCodeReqVO checkCodeReqVO, Long userId) {
+        String phone = checkCodeReqVO.getPhone();
         UserDO user = this.lambdaQuery()
                 .eq(UserDO::getId, userId)
                 .eq(UserDO::getDeleted, 0)
@@ -216,19 +230,20 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, UserDO> implements 
         Random random = new Random();
         int code = 100000 + random.nextInt(900000);
         String checkCode = String.valueOf(code);
-        redisUtil.set(RedisConstsant.USER_PASSWORD_CODE + phone, checkCode, RedisConstsant.USER_CODE_TIME, RedisConstsant.USER_CODE_TIME_UNIT);
+        redisUtil.set(RedisConstsants.USER_PASSWORD_CODE + phone, checkCode, RedisConstsants.USER_CODE_TIME, RedisConstsants.USER_CODE_TIME_UNIT);
         return checkCode;
     }
 
-    /**
+     /**
      * 修改密码
-     * @param phone
-     * @param code
-     * @param newPassword
-     * @param userId
+     * @param passwordUpdateReqVO 修改密码请求参数
+     * @param userId 用户id
      */
     @Override
-    public void updatePassword(String phone, String code, String newPassword, Long userId) {
+    public void updatePassword(PasswordUpdateReqVO passwordUpdateReqVO, Long userId) {
+        String phone = passwordUpdateReqVO.getPhone();
+        String code = passwordUpdateReqVO.getCheckCode();
+        String newPassword = passwordUpdateReqVO.getNewPassword();
         UserDO user = this.lambdaQuery()
                 .eq(UserDO::getId, userId)
                 .eq(UserDO::getDeleted, 0)
@@ -239,13 +254,16 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, UserDO> implements 
         if (!phone.equals(user.getPhone())){
             throw new BusinessException(ResultCodeEnum.USER_PHONE_ERROR);
         }
-        String checkCode = (String) redisUtil.get(RedisConstsant.USER_PASSWORD_CODE + phone);
+        String checkCode = (String) redisUtil.get(RedisConstsants.USER_PASSWORD_CODE + phone);
         if (!code.equals(checkCode)){
             throw new BusinessException(ResultCodeEnum.CHECK_CODE_ERROR);
         }
-        redisUtil.delete(RedisConstsant.USER_PASSWORD_CODE + phone);
+        redisUtil.delete(RedisConstsants.USER_PASSWORD_CODE + phone);
         String password = BCrypt.hashpw(newPassword);
         user.setPassword(password);
-        this.updateById(user);
+        boolean update = this.updateById(user);
+        if (!update){
+            throw new BusinessException(ResultCodeEnum.USER_UPDATE_FAIL);
+        }
     }
 }

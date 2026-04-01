@@ -2,7 +2,7 @@ package com.wcw.xinyumall.common.constants;
 
 import java.util.concurrent.TimeUnit;
 
-public class RedisConstsant {
+public class RedisConstsants {
     // 用户登录验证码
     public static final String USER_LOGIN_CODE = "user:login:code:";
     public static final String USER_PASSWORD_CODE = "user:password:code:";

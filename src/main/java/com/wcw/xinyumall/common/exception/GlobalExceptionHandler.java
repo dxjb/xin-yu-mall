@@ -2,7 +2,9 @@ package com.wcw.xinyumall.common.exception;
 
 import com.wcw.xinyumall.common.Result;
 import com.wcw.xinyumall.common.enums.ResultCodeEnum;
+import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -21,12 +23,21 @@ public class GlobalExceptionHandler {
     /**
      * 参数异常
      */
-    @ExceptionHandler({
-            MethodArgumentNotValidException.class,
-            ConstraintViolationException.class
-    })
-    public Result handleParamException(Exception e) {
-        return Result.fail(ResultCodeEnum.PARAM_ERROR.getCode(), ResultCodeEnum.PARAM_ERROR.getMessage());
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public Result handleValidException(MethodArgumentNotValidException e) {
+
+        FieldError error = e.getBindingResult().getFieldError();
+
+        return Result.fail(ResultCodeEnum.PARAM_ERROR.getCode(),error.getDefaultMessage());
+    }
+
+    @ExceptionHandler(ConstraintViolationException.class)
+    public Result handleConstraintException(ConstraintViolationException e) {
+
+        // 拿到第一个错误
+        ConstraintViolation<?> violation = e.getConstraintViolations().iterator().next();
+
+        return Result.fail(ResultCodeEnum.PARAM_ERROR.getCode(),violation.getMessage());
     }
 
     /**
