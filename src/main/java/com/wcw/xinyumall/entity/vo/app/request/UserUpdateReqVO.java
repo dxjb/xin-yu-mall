@@ -15,7 +15,8 @@ public class UserUpdateReqVO {
     @Length(min = 1,max = 50)
     private String nickName;
     @Schema(title = "性别")
-    @Pattern(regexp = "^[012]$",message = "性别参数错误")
+    @Min(value = 0L,message = "性别信息错误")
+    @Max(value = 2L,message = "性别信息错误")
     private Integer gender;
     @Schema(title = "头像")
     private String image;

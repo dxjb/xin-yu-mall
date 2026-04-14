@@ -37,6 +37,7 @@ public enum ResultCodeEnum {
     PRODUCT_UPDATE_FAIL(2006, "商品信息修改失败"),
     PRODUCT_ADD_FAIL(2007, "商品添加失败"),
     PRODUCT_NOT_ON_SALE(2008, "商品未上架"),
+    PRODUCT_SORT_ERROR(2009, "商品排序类型错误"),
 
     // ===== 系统错误 =====
     SYSTEM_ERROR(500, "系统错误");
