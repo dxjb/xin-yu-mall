@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -82,7 +83,7 @@ public class UserController {
         return Result.success();
     }
 
-    @GetMapping("/me")
+    @GetMapping("/me/detail")
     @Operation(summary = "获取当前用户信息", description = "获取当前用户信息")
         public Result<MyInfoRespVO> getMyInfo(){
         log.info("获取当前用户信息");
@@ -90,9 +91,9 @@ public class UserController {
         return Result.success(myInfo);
     }
 
-    @GetMapping("/{id}")
+    @GetMapping("/{id}/detail")
     @Operation(summary = "获取用户信息", description = "获取用户信息")
-    public Result<UserInfoRespVO> getUserInfo(@PathVariable("id")@Min(value = 1L,message = "用户ID不能小于1") Long userId){
+    public Result<UserInfoRespVO> getUserInfo(@PathVariable("id")@Min(value = 1L,message = "用户ID不能小于1") @NotNull(message = "用户ID不能为空") Long userId){
         log.info("获取用户信息: {}", userId);
         UserInfoRespVO userInfo = appUserService.getUserInfo(userId);
         return Result.success(userInfo);

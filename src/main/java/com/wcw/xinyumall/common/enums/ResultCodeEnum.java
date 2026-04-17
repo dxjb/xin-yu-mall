@@ -36,8 +36,20 @@ public enum ResultCodeEnum {
     PRODUCT_DELETE_FAIL(2005, "商品删除失败"),
     PRODUCT_UPDATE_FAIL(2006, "商品信息修改失败"),
     PRODUCT_ADD_FAIL(2007, "商品添加失败"),
-    PRODUCT_NOT_ON_SALE(2008, "商品未上架"),
-    PRODUCT_SORT_ERROR(2009, "商品排序类型错误"),
+    PRODUCT_SORT_ERROR(2008, "商品排序类型错误"),
+
+    // ===== 分类业务错误 =====
+    CATEGORY_NOT_EXIST(3001, "分类不存在"),
+    CATEGORY_FATHER_NOT_EXIST(3002, "父分类不存在"),
+    CATEGORY_EXIST(3003, "分类已存在"),
+    CATEGORY_CHILD_EXIST(3004, "子分类存在"),
+    CATEGORY_DISABLE(3005, "分类已禁用"),
+    CATEGORY_FATHER_DISABLE(3006, "父分类已禁用"),
+    CATEGORY_ENABLE(3007, "分类已启用"),
+    CATEGORY_CHILD_ENABLE(3008, "子分类已启用"),
+    CATEGORY_ADD_FAIL(3009, "分类添加失败"),
+    CATEGORY_UPDATE_FAIL(3010, "分类信息修改失败"),
+    CATEGORY_DELETE_FAIL(3011, "分类删除失败"),
 
     // ===== 系统错误 =====
     SYSTEM_ERROR(500, "系统错误");
