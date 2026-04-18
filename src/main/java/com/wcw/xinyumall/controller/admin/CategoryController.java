@@ -12,6 +12,7 @@ import com.wcw.xinyumall.service.admin.CategoryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -37,9 +38,9 @@ public class CategoryController {
                                                                @RequestParam(value = "pageSize", defaultValue = "10")@Min(value = 5, message = "页大小不能小于5") Integer pageSize,
                                                                @RequestParam(value = "level",required = false)@Min(value = 0, message = "分类等级不能小于0") Integer level,
                                                                @RequestParam(value = "keyword",required = false)String  keyword,
-                                                               @RequestParam(value = "status",required = false)@Pattern(regexp = "^[01]$", message = "状态只能是0或1")String  status) {
+                                                               @RequestParam(value = "status",required = false)@Min(value = 0, message = "状态不能小于0")@Max(value = 1, message = "状态不能大于1") Integer status) {
         log.info("分页获取分类列表: page={}, size={}", pageNo, pageSize);
-        PageResult<CategoryPageRespVO> pageResult = adminCategoryService.pageCategory(pageNo, pageSize, level, keyword, Integer.valueOf(status));
+        PageResult<CategoryPageRespVO> pageResult = adminCategoryService.pageCategory(pageNo, pageSize, level, keyword, status);
         return Result.success(pageResult);
     }
 
@@ -53,7 +54,7 @@ public class CategoryController {
 
     @GetMapping("/{id}/detail")
     @Operation(summary = "获取分类详情")
-    public Result<CategoryRespVO> getCategory(@PathVariable("id") @NotNull Long id) {
+    public Result<CategoryRespVO> getCategory(@PathVariable("id") @NotNull(message = "分类ID不能为空") @Min(value = 1, message = "分类ID不能小于1") Long id) {
         log.info("获取分类详情: id={}", id);
         CategoryRespVO categoryRespVO = adminCategoryService.getCategory(id);
         return Result.success(categoryRespVO);
@@ -69,7 +70,7 @@ public class CategoryController {
 
     @PutMapping("/{id}/update")
     @Operation(summary = "修改分类")
-    public Result updateCategory(@PathVariable("id") @Min(value = 0, message = "分类ID不能小于0") @NotNull(message = "分类ID不能为空") Long categoryId,
+    public Result updateCategory(@PathVariable("id") @Min(value = 1, message = "分类ID不能小于1") @NotNull(message = "分类ID不能为空") Long categoryId,
                                  @RequestBody @Validated CategoryUpdateReqVO categoryUpdateReqVO) {
         log.info("修改分类: {}", categoryUpdateReqVO);
         adminCategoryService.updateCategory(categoryId,categoryUpdateReqVO);
@@ -78,8 +79,8 @@ public class CategoryController {
 
     @PutMapping("/{id}/status")
     @Operation(summary = "修改分类状态")
-    public Result updateCategoryStatus(@PathVariable("id") @Min(value = 0, message = "分类ID不能小于0") @NotNull(message = "分类ID不能为空") Long categoryId,
-                                             @RequestBody @Validated CategoryStatusReqVO categoryStatusReqVO) {
+    public Result updateCategoryStatus(@PathVariable("id") @Min(value = 1, message = "分类ID不能小于1") @NotNull(message = "分类ID不能为空") Long categoryId,
+                                       @RequestBody @Validated CategoryStatusReqVO categoryStatusReqVO) {
         log.info("修改分类状态: id={}, status={}", categoryId, categoryStatusReqVO.getStatus());
         adminCategoryService.updateCategoryStatus(categoryId, categoryStatusReqVO);
         return Result.success();
@@ -87,7 +88,7 @@ public class CategoryController {
 
     @DeleteMapping("/{id}/delete")
     @Operation(summary = "删除分类")
-    public Result deleteCategory(@PathVariable("id") @Min(value = 0, message = "分类ID不能小于0") @NotNull(message = "分类ID不能为空") Long categoryId) {
+    public Result deleteCategory(@PathVariable("id") @Min(value = 1, message = "分类ID不能小于1") @NotNull(message = "分类ID不能为空") Long categoryId) {
         log.info("删除分类: id={}", categoryId);
         adminCategoryService.deleteCategory(categoryId);
         return Result.success();

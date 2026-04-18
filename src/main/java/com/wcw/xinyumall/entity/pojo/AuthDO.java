@@ -1,0 +1,33 @@
+package com.wcw.xinyumall.entity.pojo;
+
+import com.baomidou.mybatisplus.annotation.*;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.LocalDateTime;
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@TableName("tb_auth")
+public class AuthDO {
+    @TableId(type = IdType.AUTO)
+    private Long id;
+    @TableField("username")
+    private String username;
+    @TableField("nick_name")
+    private String nickName;
+    @TableField("password")
+    private String password;
+    @TableField("phone")
+    private String phone;
+    @TableField(value = "status",fill = FieldFill.INSERT)
+    private Integer status;
+    @TableField(value = "deleted",fill = FieldFill.INSERT)
+    private Integer deleted;
+    @TableField(value = "create_time",fill = FieldFill.INSERT)
+    private LocalDateTime createTime;
+    @TableField(value = "update_time",fill = FieldFill.INSERT_UPDATE)
+    private LocalDateTime updateTime;
+}

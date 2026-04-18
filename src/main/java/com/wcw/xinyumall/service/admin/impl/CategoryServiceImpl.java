@@ -8,6 +8,7 @@ import com.wcw.xinyumall.common.PageResult;
 import com.wcw.xinyumall.common.enums.ResultCodeEnum;
 import com.wcw.xinyumall.common.exception.BusinessException;
 import com.wcw.xinyumall.entity.pojo.CategoryDO;
+import com.wcw.xinyumall.entity.pojo.ProductDO;
 import com.wcw.xinyumall.entity.vo.admin.request.CategoryAddReqVO;
 import com.wcw.xinyumall.entity.vo.admin.request.CategoryStatusReqVO;
 import com.wcw.xinyumall.entity.vo.admin.request.CategoryUpdateReqVO;
@@ -16,6 +17,9 @@ import com.wcw.xinyumall.entity.vo.admin.response.CategoryRespVO;
 import com.wcw.xinyumall.entity.vo.admin.response.CategoryTreeRespVO;
 import com.wcw.xinyumall.mapper.admin.CategoryMapper;
 import com.wcw.xinyumall.service.admin.CategoryService;
+import com.wcw.xinyumall.service.admin.ProductService;
+import jakarta.annotation.Resource;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -25,6 +29,11 @@ import java.util.Map;
 
 @Service("adminCategoryService")
 public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, CategoryDO> implements CategoryService {
+
+    @Resource
+    @Lazy
+    private ProductService adminProductService;
+
     /**
      * 获取分类列表
      * @param pageNo 页码
@@ -39,6 +48,7 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, CategoryDO>
         Page<CategoryDO> categoryDOPage = new Page<>(pageNo, pageSize);
         Page<CategoryDO> page = this.lambdaQuery()
                 .eq(CategoryDO::getDeleted, 0)
+                .ne(CategoryDO::getId,0)
                 .like(StrUtil.isNotBlank( keyword),CategoryDO::getName, keyword)
                 .eq(level!=null,CategoryDO::getLevel, level)
                 .eq(status!=null,CategoryDO::getStatus, status)
@@ -58,6 +68,7 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, CategoryDO>
     public List<CategoryTreeRespVO> getCategoryTree() {
         List<CategoryDO> list = this.lambdaQuery()
                 .eq(CategoryDO::getDeleted, 0)
+                .ne(CategoryDO::getId,0)
                 .orderByAsc(CategoryDO::getSort)
                 .list();
         Map<Long, CategoryTreeRespVO> map = new HashMap<>();
@@ -123,9 +134,12 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, CategoryDO>
         if(categoryParentDO.getStatus()==0){
             throw new BusinessException(ResultCodeEnum.CATEGORY_FATHER_DISABLE);
         }
+        if(categoryParentDO.getLevel()>=3){
+            throw new BusinessException(ResultCodeEnum.CATEGORY_LEVEL_MAX);
+        }
         CategoryDO categoryDO = BeanUtil.copyProperties(categoryAddReqVO, CategoryDO.class);
         categoryDO.setLevel(categoryParentDO.getLevel()+1);
-        categoryDO.setPath(categoryParentDO.getPath()+"/"+categoryDO.getId());
+        categoryDO.setPath(categoryParentDO.getPath()+"/"+categoryParentDO.getId());
         boolean save = this.save(categoryDO);
         if (!save){
             throw new BusinessException(ResultCodeEnum.CATEGORY_ADD_FAIL);
@@ -167,6 +181,9 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, CategoryDO>
             throw new BusinessException(ResultCodeEnum.CATEGORY_FATHER_DISABLE);
         }
         CategoryDO categoryUpdateDO = BeanUtil.copyProperties(categoryUpdateReqVO, CategoryDO.class);
+        categoryUpdateDO.setLevel(categoryParentDO.getLevel()+1);
+        categoryUpdateDO.setPath(categoryParentDO.getPath()+"/"+categoryParentDO.getId());
+        categoryUpdateDO.setId(categoryId);
         boolean update = this.updateById(categoryUpdateDO);
         if (!update){
             throw new BusinessException(ResultCodeEnum.CATEGORY_UPDATE_FAIL);
@@ -206,12 +223,20 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, CategoryDO>
             }
             String path = categoryDO.getPath();
             List<CategoryDO> list = this.lambdaQuery()
-                    .likeRight(CategoryDO::getPath, path)
+                    .likeRight(CategoryDO::getPath,path+"/"+categoryDO.getId())
                     .eq(CategoryDO::getDeleted, 0)
                     .eq(CategoryDO::getStatus, 1)
                     .list();
             if (!list.isEmpty()){
                 throw new BusinessException(ResultCodeEnum.CATEGORY_CHILD_ENABLE);
+            }
+            List<ProductDO> products= adminProductService.lambdaQuery()
+                    .eq(ProductDO::getCategoryId, categoryId)
+                    .eq(ProductDO::getDeleted, 0)
+                    .eq(ProductDO::getStatus, 1)
+                    .list();
+            if (!products.isEmpty()){
+                throw new BusinessException(ResultCodeEnum.CATEGORY_PRODUCT_ON_SALE);
             }
             boolean update = this.lambdaUpdate()
                     .eq(CategoryDO::getId, categoryId)
@@ -238,11 +263,18 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, CategoryDO>
         }
         String path = categoryDO.getPath();
         List<CategoryDO> list = this.lambdaQuery()
-                .likeRight(CategoryDO::getPath, path)
+                .likeRight(CategoryDO::getPath, path+"/"+categoryDO.getId())
                 .eq(CategoryDO::getDeleted, 0)
                 .list();
         if (!list.isEmpty()){
             throw new BusinessException(ResultCodeEnum.CATEGORY_CHILD_EXIST);
+        }
+        List<ProductDO> products = adminProductService.lambdaQuery()
+                .eq(ProductDO::getCategoryId, categoryId)
+                .eq(ProductDO::getDeleted, 0)
+                .list();
+        if (!products.isEmpty()){
+            throw new BusinessException(ResultCodeEnum.CATEGORY_HAVE_PRODUCT);
         }
         boolean update = this.lambdaUpdate()
                 .eq(CategoryDO::getId, categoryId)

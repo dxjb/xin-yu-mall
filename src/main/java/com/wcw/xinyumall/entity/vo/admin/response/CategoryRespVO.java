@@ -1,5 +1,8 @@
 package com.wcw.xinyumall.entity.vo.admin.response;
 
+import lombok.Data;
+
+@Data
 public class CategoryRespVO {
     private Long id;
     private String name;

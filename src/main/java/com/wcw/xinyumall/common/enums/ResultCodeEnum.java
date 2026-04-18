@@ -50,6 +50,10 @@ public enum ResultCodeEnum {
     CATEGORY_ADD_FAIL(3009, "分类添加失败"),
     CATEGORY_UPDATE_FAIL(3010, "分类信息修改失败"),
     CATEGORY_DELETE_FAIL(3011, "分类删除失败"),
+    CATEGORY_LEVEL_MAX(3012, "分类层级已达最大"),
+    CATEGORY_LEVEL_ERROR(3013, "分类层级不符"),
+    CATEGORY_HAVE_PRODUCT(3014, "分类下有商品"),
+    CATEGORY_PRODUCT_ON_SALE(3015, "分类下有商品在售"),
 
     // ===== 系统错误 =====
     SYSTEM_ERROR(500, "系统错误");

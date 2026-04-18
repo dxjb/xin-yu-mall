@@ -134,7 +134,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, UserDO> implements 
         user.setNickName(nickName);
         user.setImage(image);
         if (gender == null){
-            gender = 0;
+            gender = 2;
         }
         user.setGender(gender);
         boolean update = this.updateById(user);
@@ -158,9 +158,6 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, UserDO> implements 
         }
         boolean delete = this.lambdaUpdate()
                 .eq(UserDO::getId, userId)
-                .set(UserDO::getPhone, null)
-                .set(UserDO::getUsername, null)
-                .set(UserDO::getNickName, null)
                 .set(UserDO::getDeleted, 1)
                 .update();
         if (!delete){

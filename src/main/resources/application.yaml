@@ -20,7 +20,6 @@ mybatis-plus:
       id-type: auto
       logic-delete-value: 1
       logic-not-delete-value: 0
-      update-strategy: ignored
       logic-delete-field: deleted
 
 server:
