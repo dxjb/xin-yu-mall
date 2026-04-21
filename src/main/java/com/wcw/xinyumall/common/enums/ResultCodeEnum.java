@@ -55,6 +55,12 @@ public enum ResultCodeEnum {
     CATEGORY_HAVE_PRODUCT(3014, "分类下有商品"),
     CATEGORY_PRODUCT_ON_SALE(3015, "分类下有商品在售"),
 
+    // ===== 购物车业务错误 =====
+    SHOPPING_CART_NOT_EXIST(4001, "购物车信息不存在"),
+    SHOPPING_CART_ADD_FAIL(4002, "购物车添加失败"),
+    SHOPPING_CART_COUNT_UPDATE_FAIL(4003, "购物车信息修改失败"),
+    SHOPPING_CART_DELETE_FAIL(4004, "购物车信息删除失败"),
+
     // ===== 系统错误 =====
     SYSTEM_ERROR(500, "系统错误");
 

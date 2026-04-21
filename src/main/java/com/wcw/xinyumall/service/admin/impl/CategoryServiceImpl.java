@@ -88,7 +88,6 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, CategoryDO>
                 }
             }
         }
-
         return categoryTree;
     }
 

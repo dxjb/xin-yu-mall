@@ -29,6 +29,7 @@ public class ProductDO {
     private Integer status;
     @TableField("description")
     private String description;
+    @TableLogic
     @TableField(value = "deleted",fill = FieldFill.INSERT)
     private Integer deleted;
     @TableField(value = "create_time",fill = FieldFill.INSERT)

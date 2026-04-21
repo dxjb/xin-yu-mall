@@ -24,6 +24,7 @@ public class AuthDO {
     private String phone;
     @TableField(value = "status",fill = FieldFill.INSERT)
     private Integer status;
+    @TableLogic
     @TableField(value = "deleted",fill = FieldFill.INSERT)
     private Integer deleted;
     @TableField(value = "create_time",fill = FieldFill.INSERT)
