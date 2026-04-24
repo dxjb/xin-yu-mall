@@ -1,4 +1,4 @@
-package com.wcw.xinyumall.service.app;
+package com.wcw.xinyumall.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.wcw.xinyumall.entity.pojo.ShoppingCartDO;
@@ -13,11 +13,10 @@ import java.util.List;
 public interface ShoppingCartService extends IService<ShoppingCartDO> {
     /**
      * 添加购物车
-     * @param userId 用户id
      * @param productId 商品id
      * @param count 商品数量
      */
-    void addShoppingCart(Long userId,Long productId,Integer count);
+    void addShoppingCart(Long productId,Integer count);
 
     /**
      * 修改购物车商品数量
@@ -41,19 +40,18 @@ public interface ShoppingCartService extends IService<ShoppingCartDO> {
 
     /**
      * 清空购物车
-     * @param userId
      */
-    void clearCart(Long userId);
+    void clearCart();
 
     /**
      * 获取购物车列表
      * @return
      */
-    List<ShoppingCartRespVO> listCart(Long userId);
+    List<ShoppingCartRespVO> listCart();
 
     /**
      * 购物车选中金额统计
      * @return
      */
-    BigDecimal summaryCart(Long userId);
+    BigDecimal summaryCart();
 }

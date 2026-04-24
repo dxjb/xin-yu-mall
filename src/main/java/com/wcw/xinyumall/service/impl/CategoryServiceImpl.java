@@ -1,4 +1,4 @@
-package com.wcw.xinyumall.service.admin.impl;
+package com.wcw.xinyumall.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.util.StrUtil;
@@ -15,9 +15,10 @@ import com.wcw.xinyumall.entity.vo.admin.request.CategoryUpdateReqVO;
 import com.wcw.xinyumall.entity.vo.admin.response.CategoryPageRespVO;
 import com.wcw.xinyumall.entity.vo.admin.response.CategoryRespVO;
 import com.wcw.xinyumall.entity.vo.admin.response.CategoryTreeRespVO;
-import com.wcw.xinyumall.mapper.admin.CategoryMapper;
-import com.wcw.xinyumall.service.admin.CategoryService;
-import com.wcw.xinyumall.service.admin.ProductService;
+import com.wcw.xinyumall.entity.vo.app.response.ChildrenCategoryRespVO;
+import com.wcw.xinyumall.mapper.CategoryMapper;
+import com.wcw.xinyumall.service.CategoryService;
+import com.wcw.xinyumall.service.ProductService;
 import jakarta.annotation.Resource;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -27,12 +28,37 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-@Service("adminCategoryService")
+@Service
 public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, CategoryDO> implements CategoryService {
 
-    @Resource
     @Lazy
-    private ProductService adminProductService;
+    @Resource
+    private ProductService productService;
+
+    /**
+     * 获取子分类
+     * @return 子分类
+     */
+    @Override
+    public List<ChildrenCategoryRespVO> getChildrenCategory(Long parentId) {
+        CategoryDO categoryParentDO = this.lambdaQuery()
+                .eq(CategoryDO::getId, parentId)
+                .one();
+        if (categoryParentDO==null||categoryParentDO.getDeleted()==1){
+            throw new BusinessException(ResultCodeEnum.CATEGORY_NOT_EXIST);
+        }
+        if (categoryParentDO.getStatus()==0){
+            throw new BusinessException(ResultCodeEnum.CATEGORY_DISABLE);
+        }
+        List<CategoryDO> categorys = this.lambdaQuery()
+                .eq(CategoryDO::getParentId, parentId)
+                .eq(CategoryDO::getDeleted, 0)
+                .eq(CategoryDO::getStatus, 1)
+                .ne(CategoryDO::getId,0)
+                .orderByAsc(CategoryDO::getSort)
+                .list();
+        return BeanUtil.copyToList(categorys, ChildrenCategoryRespVO.class);
+    }
 
     /**
      * 获取分类列表
@@ -100,9 +126,8 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, CategoryDO>
     public CategoryRespVO getCategory(Long id) {
         CategoryDO categoryDO = this.lambdaQuery()
                 .eq(CategoryDO::getId, id)
-                .eq(CategoryDO::getDeleted, 0)
                 .one();
-        if (categoryDO == null){
+        if (categoryDO == null || categoryDO.getDeleted()==1){
             throw new BusinessException(ResultCodeEnum.CATEGORY_NOT_EXIST);
         }
         return BeanUtil.copyProperties(categoryDO, CategoryRespVO.class);
@@ -125,9 +150,8 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, CategoryDO>
         Long parentId = categoryAddReqVO.getParentId();
         CategoryDO categoryParentDO = this.lambdaQuery()
                 .eq(CategoryDO::getId, parentId)
-                .eq(CategoryDO::getDeleted, 0)
                 .one();
-        if(categoryParentDO==null){
+        if(categoryParentDO==null||categoryParentDO.getDeleted()==1){
             throw new BusinessException(ResultCodeEnum.CATEGORY_FATHER_NOT_EXIST);
         }
         if(categoryParentDO.getStatus()==0){
@@ -163,17 +187,15 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, CategoryDO>
         }
         CategoryDO categoryDO = this.lambdaQuery()
                 .eq(CategoryDO::getId, categoryId)
-                .eq(CategoryDO::getDeleted, 0)
                 .one();
-        if(categoryDO==null){
+        if(categoryDO==null || categoryDO.getDeleted()==1){
             throw new BusinessException(ResultCodeEnum.CATEGORY_NOT_EXIST);
         }
         Long parentId = categoryUpdateReqVO.getParentId();
         CategoryDO categoryParentDO = this.lambdaQuery()
                 .eq(CategoryDO::getId, parentId)
-                .eq(CategoryDO::getDeleted, 0)
                 .one();
-        if(categoryParentDO==null){
+        if(categoryParentDO==null || categoryParentDO.getDeleted()==1){
             throw new BusinessException(ResultCodeEnum.CATEGORY_FATHER_NOT_EXIST);
         }
         if(categoryParentDO.getStatus()==0){
@@ -199,9 +221,8 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, CategoryDO>
         Integer status = categoryStatusReqVO.getStatus();
         CategoryDO categoryDO = this.lambdaQuery()
                 .eq(CategoryDO::getId, categoryId)
-                .eq(CategoryDO::getDeleted, 0)
                 .one();
-        if(categoryDO==null){
+        if(categoryDO==null||categoryDO.getDeleted()==1){
             throw new BusinessException(ResultCodeEnum.CATEGORY_NOT_EXIST);
         }
         if (status==1){
@@ -229,7 +250,7 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, CategoryDO>
             if (!list.isEmpty()){
                 throw new BusinessException(ResultCodeEnum.CATEGORY_CHILD_ENABLE);
             }
-            List<ProductDO> products= adminProductService.lambdaQuery()
+            List<ProductDO> products= productService.lambdaQuery()
                     .eq(ProductDO::getCategoryId, categoryId)
                     .eq(ProductDO::getDeleted, 0)
                     .eq(ProductDO::getStatus, 1)
@@ -255,9 +276,8 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, CategoryDO>
     public void deleteCategory(Long categoryId) {
         CategoryDO categoryDO = this.lambdaQuery()
                 .eq(CategoryDO::getId, categoryId)
-                .eq(CategoryDO::getDeleted, 0)
                 .one();
-        if(categoryDO==null){
+        if(categoryDO==null||categoryDO.getDeleted()==1){
             throw new BusinessException(ResultCodeEnum.CATEGORY_NOT_EXIST);
         }
         String path = categoryDO.getPath();
@@ -268,7 +288,7 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, CategoryDO>
         if (!list.isEmpty()){
             throw new BusinessException(ResultCodeEnum.CATEGORY_CHILD_EXIST);
         }
-        List<ProductDO> products = adminProductService.lambdaQuery()
+        List<ProductDO> products = productService.lambdaQuery()
                 .eq(ProductDO::getCategoryId, categoryId)
                 .eq(ProductDO::getDeleted, 0)
                 .list();

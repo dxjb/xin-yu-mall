@@ -2,7 +2,7 @@ package com.wcw.xinyumall.controller.app;
 
 import com.wcw.xinyumall.common.Result;
 import com.wcw.xinyumall.entity.vo.app.response.ChildrenCategoryRespVO;
-import com.wcw.xinyumall.service.app.CategoryService;
+import com.wcw.xinyumall.service.CategoryService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.validation.constraints.Min;
@@ -24,12 +24,12 @@ import java.util.List;
 public class CategoryController {
 
     @Resource
-    private CategoryService appCategoryService;
+    private CategoryService categoryService;
 
-    @GetMapping("/{parentId}/children")
-    public Result<List<ChildrenCategoryRespVO>> getChildrenCategory(@PathVariable("parentId") @Min(value = 0L, message = "分类ID不能小于0") @NotNull(message = "分类ID不能为空") Long parentId){
+    @GetMapping("/{id}/children")
+    public Result<List<ChildrenCategoryRespVO>> getChildrenCategory(@PathVariable("id") @Min(value = 0L, message = "分类ID不能小于0") @NotNull(message = "分类ID不能为空") Long parentId){
         log.info("获取子分类: parentId={}", parentId);
-        List<ChildrenCategoryRespVO> childrenCategorys = appCategoryService.getChildrenCategory(parentId);
-        return Result.success(childrenCategorys);
+        List<ChildrenCategoryRespVO> childrenCategory = categoryService.getChildrenCategory(parentId);
+        return Result.success(childrenCategory);
     }
 }

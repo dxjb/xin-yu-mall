@@ -1,6 +1,7 @@
-package com.wcw.xinyumall.service.app;
+package com.wcw.xinyumall.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.wcw.xinyumall.entity.dto.LoginDTO;
 import com.wcw.xinyumall.entity.pojo.UserDO;
 import com.wcw.xinyumall.entity.vo.app.request.*;
 import com.wcw.xinyumall.entity.vo.app.response.MyInfoRespVO;
@@ -22,30 +23,27 @@ public interface UserService extends IService<UserDO> {
 
     /**
      * 用户登录
-     * @param loginReqVO
+     * @param loginDTO
      * @return
      */
-    String login(LoginReqVO loginReqVO);
+    String login(LoginDTO loginDTO);
 
     /**
      * 更新用户信息
      * @param userUpdateReqVO
-     * @param userId
      */
-    void updateUser(UserUpdateReqVO userUpdateReqVO, Long userId);
+    void updateUser(UserUpdateReqVO userUpdateReqVO);
 
     /**
      * 注销用户
-     * @param userId
      */
-    void deleteUser(Long userId);
+    void deleteMe();
 
     /**
      * 获取当前用户信息
-     * @param userId
      * @return
      */
-    MyInfoRespVO getMyInfo(Long userId);
+    MyInfoRespVO getMyInfo();
 
     /**
      * 获取用户信息
@@ -57,16 +55,14 @@ public interface UserService extends IService<UserDO> {
     /**
      * 修改密码验证码
      * @param checkCodeReqVO
-     * @param userId
      * @return
      */
-    String updatePasswordCheckCode(CheckCodeReqVO checkCodeReqVO, Long userId);
+    String updatePasswordCheckCode(CheckCodeReqVO checkCodeReqVO);
 
     /**
      * 修改密码
      * @param passwordUpdateReqVO
-     * @param userId
      */
-    void updatePassword(PasswordUpdateReqVO passwordUpdateReqVO, Long userId);
+    void updatePassword(PasswordUpdateReqVO passwordUpdateReqVO);
 }
 

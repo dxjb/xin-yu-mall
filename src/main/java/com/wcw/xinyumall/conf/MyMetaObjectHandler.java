@@ -21,6 +21,7 @@ public class MyMetaObjectHandler implements MetaObjectHandler {
         this.setFieldValByName("sales", 0L, metaObject);
         this.setFieldValByName("sort", 0, metaObject);
         this.setFieldValByName("selected",1, metaObject);
+        this.setFieldValByName("orderStatus" ,0, metaObject);
     }
 
     @Override

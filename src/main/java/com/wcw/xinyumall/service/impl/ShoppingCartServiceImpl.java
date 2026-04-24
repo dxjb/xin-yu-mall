@@ -1,42 +1,42 @@
-package com.wcw.xinyumall.service.app.impl;
+package com.wcw.xinyumall.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.wcw.xinyumall.common.enums.ResultCodeEnum;
 import com.wcw.xinyumall.common.exception.BusinessException;
+import com.wcw.xinyumall.common.utils.ContextUtil;
 import com.wcw.xinyumall.entity.pojo.ProductDO;
 import com.wcw.xinyumall.entity.pojo.ShoppingCartDO;
 import com.wcw.xinyumall.entity.vo.app.response.ShoppingCartRespVO;
-import com.wcw.xinyumall.mapper.app.ShoppingCartMapper;
-import com.wcw.xinyumall.service.app.ProductService;
-import com.wcw.xinyumall.service.app.ShoppingCartService;
+import com.wcw.xinyumall.mapper.ShoppingCartMapper;
+import com.wcw.xinyumall.service.ProductService;
+import com.wcw.xinyumall.service.ShoppingCartService;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.util.List;
 
-@Service("appShoppingCartService")
+@Service
 public class ShoppingCartServiceImpl extends ServiceImpl<ShoppingCartMapper, ShoppingCartDO> implements ShoppingCartService {
 
     @Resource
-    private ProductService appProductService;
+    private ProductService productService;
     @Resource
     private ShoppingCartMapper shoppingCartMapper;
 
     /**
      * 添加购物车
-     * @param userId 用户id
      * @param productId 商品id
      * @param count 商品数量
      */
     @Override
-    public void addShoppingCart(Long userId,Long productId,Integer count) {
-        ProductDO productDO = appProductService.lambdaQuery()
+    public void addShoppingCart(Long productId,Integer count) {
+        Long userId = ContextUtil.getUserId();
+        ProductDO productDO = productService.lambdaQuery()
                 .eq(ProductDO::getId, productId)
-                .eq(ProductDO::getDeleted, 0)
                 .one();
-        if (productDO == null){
+        if (productDO == null||productDO.getDeleted()==1){
             throw new BusinessException(ResultCodeEnum.PRODUCT_NOT_EXIST);
         }
         if(productDO.getStatus()==0){
@@ -78,11 +78,15 @@ public class ShoppingCartServiceImpl extends ServiceImpl<ShoppingCartMapper, Sho
      */
     @Override
     public void adjustCartCount(Long cartId, Integer count) {
+        Long userId = ContextUtil.getUserId();
         ShoppingCartDO shoppingCartDO = this.lambdaQuery()
                 .eq(ShoppingCartDO::getId, cartId)
                 .one();
         if (shoppingCartDO == null){
             throw new BusinessException(ResultCodeEnum.SHOPPING_CART_NOT_EXIST);
+        }
+        if (!shoppingCartDO.getUserId().equals(userId)){
+            throw new BusinessException(ResultCodeEnum.FORBIDDEN);
         }
         count=count+shoppingCartDO.getCount();
         if (count<=0){
@@ -107,11 +111,15 @@ public class ShoppingCartServiceImpl extends ServiceImpl<ShoppingCartMapper, Sho
      */
     @Override
     public void updateCartCount(Long cartId, Integer count) {
+        Long userId = ContextUtil.getUserId();
         ShoppingCartDO shoppingCartDO = this.lambdaQuery()
                 .eq(ShoppingCartDO::getId, cartId)
                 .one();
         if (shoppingCartDO == null){
             throw new BusinessException(ResultCodeEnum.SHOPPING_CART_NOT_EXIST);
+        }
+        if (!shoppingCartDO.getUserId().equals(userId)){
+            throw new BusinessException(ResultCodeEnum.FORBIDDEN);
         }
         shoppingCartDO.setCount(count);
         boolean update = this.updateById(shoppingCartDO);
@@ -126,11 +134,15 @@ public class ShoppingCartServiceImpl extends ServiceImpl<ShoppingCartMapper, Sho
      */
     @Override
     public void deleteShoppingCart(Long cartId) {
+        Long userId = ContextUtil.getUserId();
         ShoppingCartDO shoppingCartDO = this.lambdaQuery()
                 .eq(ShoppingCartDO::getId, cartId)
                 .one();
         if (shoppingCartDO == null){
             throw new BusinessException(ResultCodeEnum.SHOPPING_CART_NOT_EXIST);
+        }
+        if (!shoppingCartDO.getUserId().equals(userId)){
+            throw new BusinessException(ResultCodeEnum.FORBIDDEN);
         }
         boolean delete = this.removeById(shoppingCartDO);
         if (!delete){
@@ -140,10 +152,10 @@ public class ShoppingCartServiceImpl extends ServiceImpl<ShoppingCartMapper, Sho
 
     /**
      * 清空购物车
-     * @param userId
      */
     @Override
-    public void clearCart(Long userId) {
+    public void clearCart() {
+        Long userId = ContextUtil.getUserId();
         this.lambdaUpdate()
                 .eq(ShoppingCartDO::getUserId, userId)
                 .remove();
@@ -151,11 +163,11 @@ public class ShoppingCartServiceImpl extends ServiceImpl<ShoppingCartMapper, Sho
 
     /**
      * 获取购物车列表
-     * @param userId
      * @return
      */
     @Override
-    public List<ShoppingCartRespVO> listCart(Long userId) {
+    public List<ShoppingCartRespVO> listCart() {
+        Long userId = ContextUtil.getUserId();
         List<ShoppingCartDO> shoppingCarts = this.lambdaQuery()
                 .eq(ShoppingCartDO::getUserId, userId)
                 .list();
@@ -164,11 +176,11 @@ public class ShoppingCartServiceImpl extends ServiceImpl<ShoppingCartMapper, Sho
 
     /**
      * 购物车选中金额统计
-     * @param userId
      * @return
      */
     @Override
-    public BigDecimal summaryCart(Long userId) {
+    public BigDecimal summaryCart() {
+        Long userId = ContextUtil.getUserId();
         return shoppingCartMapper.summaryCart(userId);
     }
 }

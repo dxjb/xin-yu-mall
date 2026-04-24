@@ -61,6 +61,13 @@ public enum ResultCodeEnum {
     SHOPPING_CART_COUNT_UPDATE_FAIL(4003, "购物车信息修改失败"),
     SHOPPING_CART_DELETE_FAIL(4004, "购物车信息删除失败"),
 
+    // ===== 收货人业务错误 =====
+    RECEIVER_NOT_EXIST(5001, "收货人信息不存在"),
+    RECEIVER_ADD_FAIL(5002, "收货人信息添加失败"),
+    RECEIVER_UPDATE_FAIL(5003, "收货人信息修改失败"),
+    RECEIVER_DELETE_FAIL(5004, "收货人信息删除失败"),
+    RECEIVER_SELECTED_FAIL(5005, "设置默认收件信息失败"),
+
     // ===== 系统错误 =====
     SYSTEM_ERROR(500, "系统错误");
 

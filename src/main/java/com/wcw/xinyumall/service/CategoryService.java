@@ -1,4 +1,4 @@
-package com.wcw.xinyumall.service.admin;
+package com.wcw.xinyumall.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.wcw.xinyumall.common.PageResult;
@@ -9,13 +9,18 @@ import com.wcw.xinyumall.entity.vo.admin.request.CategoryUpdateReqVO;
 import com.wcw.xinyumall.entity.vo.admin.response.CategoryPageRespVO;
 import com.wcw.xinyumall.entity.vo.admin.response.CategoryRespVO;
 import com.wcw.xinyumall.entity.vo.admin.response.CategoryTreeRespVO;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotNull;
+import com.wcw.xinyumall.entity.vo.app.response.ChildrenCategoryRespVO;
 
 import java.util.List;
 
 public interface CategoryService extends IService<CategoryDO> {
+    /**
+     * 获取子分类
+     * @param parentId
+     * @return 子分类
+     */
+    List<ChildrenCategoryRespVO> getChildrenCategory(Long parentId);
+
     /**
      * 获取分类列表
      * @param pageNo 页码
@@ -25,7 +30,7 @@ public interface CategoryService extends IService<CategoryDO> {
      * @param status 状态
      * @return 分类列表
      */
-    PageResult<CategoryPageRespVO> pageCategory(Integer pageNo,Integer pageSize,Integer level, String keyword,Integer status);
+    PageResult<CategoryPageRespVO> pageCategory(Integer pageNo, Integer pageSize, Integer level, String keyword, Integer status);
 
     /**
      * 获取分类树
