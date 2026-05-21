@@ -9,11 +9,14 @@ import com.wcw.xinyumall.common.exception.BusinessException;
 import com.wcw.xinyumall.common.utils.ContextUtil;
 import com.wcw.xinyumall.common.utils.JwtUtil;
 import com.wcw.xinyumall.common.utils.RedisUtil;
-import com.wcw.xinyumall.entity.dto.LoginDTO;
-import com.wcw.xinyumall.entity.pojo.UserDO;
-import com.wcw.xinyumall.entity.vo.app.request.*;
-import com.wcw.xinyumall.entity.vo.app.response.MyInfoRespVO;
-import com.wcw.xinyumall.entity.vo.app.response.UserInfoRespVO;
+import com.wcw.xinyumall.dto.LoginDTO;
+import com.wcw.xinyumall.entity.UserDO;
+import com.wcw.xinyumall.vo.app.request.CheckCodeReqVO;
+import com.wcw.xinyumall.vo.app.request.PasswordUpdateReqVO;
+import com.wcw.xinyumall.vo.app.request.RegisterReqVO;
+import com.wcw.xinyumall.vo.app.request.UserUpdateReqVO;
+import com.wcw.xinyumall.vo.app.response.MyInfoRespVO;
+import com.wcw.xinyumall.vo.app.response.UserInfoRespVO;
 import com.wcw.xinyumall.mapper.UserMapper;
 import com.wcw.xinyumall.service.UserService;
 import jakarta.annotation.Resource;
@@ -92,6 +95,15 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, UserDO> implements 
      */
     @Override
     public String login(LoginDTO loginDTO){
+        return doLogin(loginDTO, null);
+    }
+
+    @Override
+    public String adminLogin(LoginDTO loginDTO) {
+        return doLogin(loginDTO, 1);
+    }
+
+    private String doLogin(LoginDTO loginDTO, Integer requiredRole) {
         String username = loginDTO.getUsername();
         String password = loginDTO.getPassword();
         UserDO user = this.lambdaQuery()
@@ -101,11 +113,18 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, UserDO> implements 
         if (user == null){
             throw new BusinessException(ResultCodeEnum.USER_NOT_EXIST);
         }
+        if (user.getStatus() == null || user.getStatus() == 0){
+            throw new BusinessException(ResultCodeEnum.FORBIDDEN);
+        }
+        Integer role = user.getRole() == null ? 0 : user.getRole();
+        if (requiredRole != null && !requiredRole.equals(role)){
+            throw new BusinessException(ResultCodeEnum.FORBIDDEN);
+        }
         if (!BCrypt.checkpw(password,user.getPassword())){
             throw new BusinessException(ResultCodeEnum.USER_OR_PASSWORD_ERROR);
         }
-        String token = jwtUtil.generateToken(user.getId());
-        log.info("用户{}登录成功,生成token: {}",user.getUsername(), token);
+        String token = jwtUtil.generateToken(user.getId(), role);
+        log.info("用户{}登录成功",user.getUsername());
         return token;
     }
 

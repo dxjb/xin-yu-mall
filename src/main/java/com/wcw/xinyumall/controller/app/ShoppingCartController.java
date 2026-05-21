@@ -1,7 +1,7 @@
 package com.wcw.xinyumall.controller.app;
 
-import com.wcw.xinyumall.common.Result;
-import com.wcw.xinyumall.entity.vo.app.response.ShoppingCartRespVO;
+import com.wcw.xinyumall.common.result.Result;
+import com.wcw.xinyumall.vo.app.response.ShoppingCartRespVO;
 import com.wcw.xinyumall.service.ShoppingCartService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -23,14 +23,14 @@ import java.util.List;
 public class ShoppingCartController {
 
     @Resource
-    private ShoppingCartService shoppingCartService;
+    private ShoppingCartService shoppingCartServiceImpl;
 
     @PostMapping
     @Operation(summary = "添加购物车")
     public Result<Void> addShoppingCart(@RequestParam("productId") @NotNull @Min(value = 1L, message = "商品ID不能小于1") Long productId,
                                   @RequestParam("count") @NotNull @Min(value = 1, message = "添加商品数量不能小于1") Integer count){
         log.info("添加购物车: {}", productId);
-        shoppingCartService.addShoppingCart(productId, count);
+        shoppingCartServiceImpl.addShoppingCart(productId, count);
         return Result.success();
     }
 
@@ -38,7 +38,7 @@ public class ShoppingCartController {
     @Operation(summary = "购物车商品数量增加")
     public Result<Void> increaseCartCount(@PathVariable("id") @NotNull @Min(value = 1L, message = "购物车ID不能小于1") Long cartId){
         log.info("购物车商品数量增加: {}", cartId);
-        shoppingCartService.adjustCartCount(cartId,1);
+        shoppingCartServiceImpl.adjustCartCount(cartId,1);
         return Result.success();
     }
 
@@ -46,7 +46,7 @@ public class ShoppingCartController {
     @Operation(summary = "购物车商品数量减少")
     public Result<Void> decreaseCartCount(@PathVariable("id") @NotNull @Min(value = 1L, message = "购物车ID不能小于1") Long cartId){
         log.info("购物车商品数量减少: {}", cartId);
-        shoppingCartService.adjustCartCount(cartId,-1);
+        shoppingCartServiceImpl.adjustCartCount(cartId,-1);
         return Result.success();
     }
 
@@ -55,7 +55,7 @@ public class ShoppingCartController {
     public Result<Void> updateCartCount(@PathVariable("id") @NotNull @Min(value = 1L, message = "购物车ID不能小于1") Long cartId,
                                  @RequestParam("count") @NotNull @Min(value = 0, message = "商品数量不能小于0") Integer count){
         log.info("指定修改购物车商品数量: {}", cartId);
-        shoppingCartService.updateCartCount(cartId,count);
+        shoppingCartServiceImpl.updateCartCount(cartId,count);
         return Result.success();
     }
 
@@ -63,7 +63,7 @@ public class ShoppingCartController {
     @Operation(summary = "删除购物车商品")
     public Result<Void> deleteCart(@PathVariable("id") @NotNull @Min(value = 1L, message = "购物车ID不能小于1") Long cartId){
         log.info("删除购物车商品: {}", cartId);
-        shoppingCartService.deleteShoppingCart(cartId);
+        shoppingCartServiceImpl.deleteShoppingCart(cartId);
         return Result.success();
     }
 
@@ -71,7 +71,7 @@ public class ShoppingCartController {
     @Operation(summary = "清空购物车")
     public Result<Void> clearCart(){
         log.info("清空购物车");
-        shoppingCartService.clearCart();
+        shoppingCartServiceImpl.clearCart();
         return Result.success();
     }
 
@@ -79,13 +79,13 @@ public class ShoppingCartController {
     @Operation(summary = "获取购物车列表")
     public Result<List<ShoppingCartRespVO>> listCart(){
         log.info("获取购物车列表");
-        return Result.success(shoppingCartService.listCart());
+        return Result.success(shoppingCartServiceImpl.listCart());
     }
 
     @GetMapping("/summary")
     @Operation(summary = "购物车选中金额统计")
     public Result<BigDecimal> summaryCart(){
         log.info("购物车选中金额统计");
-        return Result.success(shoppingCartService.summaryCart());
+        return Result.success(shoppingCartServiceImpl.summaryCart());
     }
 }

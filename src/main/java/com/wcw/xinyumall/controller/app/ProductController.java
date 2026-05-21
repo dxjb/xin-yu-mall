@@ -2,12 +2,12 @@ package com.wcw.xinyumall.controller.app;
 
 
 import cn.hutool.core.bean.BeanUtil;
-import com.wcw.xinyumall.common.PageResult;
-import com.wcw.xinyumall.common.Result;
-import com.wcw.xinyumall.entity.dto.ProductPageDTO;
-import com.wcw.xinyumall.entity.pojo.ProductDO;
-import com.wcw.xinyumall.entity.vo.app.response.ProductPageRespVO;
-import com.wcw.xinyumall.entity.vo.app.response.ProductRespVO;
+import com.wcw.xinyumall.common.result.PageResult;
+import com.wcw.xinyumall.common.result.Result;
+import com.wcw.xinyumall.dto.ProductPageDTO;
+import com.wcw.xinyumall.entity.ProductDO;
+import com.wcw.xinyumall.vo.app.response.ProductPageRespVO;
+import com.wcw.xinyumall.vo.app.response.ProductRespVO;
 import com.wcw.xinyumall.service.ProductService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.*;
 public class ProductController {
 
     @Resource
-    private ProductService productService;
+    private ProductService productServiceImpl;
 
     @GetMapping("/list")
     @Operation(summary = "分页查询商品")
@@ -47,7 +47,7 @@ public class ProductController {
         productPageDTO.setDesc(desc);
         productPageDTO.setStatus(1L);
         productPageDTO.setIsAdmin(0);
-        PageResult<ProductDO> pageResult = productService.pageProduct(productPageDTO);
+        PageResult<ProductDO> pageResult = productServiceImpl.pageProduct(productPageDTO);
         return Result.success(new PageResult<>(pageResult.getTotal(),BeanUtil.copyToList(pageResult.getList(),ProductPageRespVO.class)));
     }
 
@@ -55,7 +55,7 @@ public class ProductController {
     @Operation(summary = "查询商品详情")
     public Result<ProductRespVO> getProduct(@PathVariable("id") @Min(value = 0L, message = "商品ID不能小于0") @NotNull(message = "商品ID不能为空") Long productId) {
         log.info("查询商品详情: id={}", productId);
-         ProductDO productDO = productService.getProduct(productId,0);
+         ProductDO productDO = productServiceImpl.getProduct(productId,0);
         return Result.success(BeanUtil.copyProperties(productDO,ProductRespVO.class));
     }
 

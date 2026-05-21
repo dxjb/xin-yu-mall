@@ -1,10 +1,9 @@
 package com.wcw.xinyumall.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.wcw.xinyumall.entity.pojo.ShoppingCartDO;
+import com.wcw.xinyumall.entity.ShoppingCartDO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Select;
-import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
 

@@ -1,12 +1,10 @@
 package com.wcw.xinyumall.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.wcw.xinyumall.entity.pojo.ReceiverDO;
-import com.wcw.xinyumall.entity.vo.app.request.ReceiverCreateReqVO;
-import com.wcw.xinyumall.entity.vo.app.request.ReceiverUpdateReqVO;
-import com.wcw.xinyumall.entity.vo.app.response.ReceiverRespVO;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotNull;
+import com.wcw.xinyumall.entity.ReceiverDO;
+import com.wcw.xinyumall.vo.app.request.ReceiverCreateReqVO;
+import com.wcw.xinyumall.vo.app.request.ReceiverUpdateReqVO;
+import com.wcw.xinyumall.vo.app.response.ReceiverRespVO;
 
 import java.util.List;
 

@@ -1,11 +1,11 @@
 package com.wcw.xinyumall.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.wcw.xinyumall.common.PageResult;
-import com.wcw.xinyumall.entity.dto.ProductPageDTO;
-import com.wcw.xinyumall.entity.pojo.ProductDO;
-import com.wcw.xinyumall.entity.vo.admin.request.ProductAddReqVO;
-import com.wcw.xinyumall.entity.vo.admin.request.ProductUpdateReqVO;
+import com.wcw.xinyumall.common.result.PageResult;
+import com.wcw.xinyumall.dto.ProductPageDTO;
+import com.wcw.xinyumall.entity.ProductDO;
+import com.wcw.xinyumall.vo.admin.request.ProductAddReqVO;
+import com.wcw.xinyumall.vo.admin.request.ProductUpdateReqVO;
 
 public interface ProductService extends IService<ProductDO> {
 

@@ -1,16 +1,24 @@
 package com.wcw.xinyumall.common.utils;
 
 
+import com.wcw.xinyumall.dto.LoginUserDTO;
+
 public class ContextUtil {
 
-    private static final ThreadLocal<Long> threadLocal = new ThreadLocal<>();
+    private static final ThreadLocal<LoginUserDTO> threadLocal = new ThreadLocal<>();
 
-    public static void saveUserId(Long userId) {
-        threadLocal.set(userId);
+    public static void saveLoginUser(LoginUserDTO loginUser) {
+        threadLocal.set(loginUser);
     }
 
     public static Long getUserId() {
-        return threadLocal.get();
+        LoginUserDTO loginUser = threadLocal.get();
+        return loginUser == null ? null : loginUser.getUserId();
+    }
+
+    public static Integer getRole() {
+        LoginUserDTO loginUser = threadLocal.get();
+        return loginUser == null ? null : loginUser.getRole();
     }
 
     public static void remove() {

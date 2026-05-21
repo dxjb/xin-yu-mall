@@ -1,14 +1,14 @@
 package com.wcw.xinyumall.controller.admin;
 
 import cn.hutool.core.bean.BeanUtil;
-import com.wcw.xinyumall.common.PageResult;
-import com.wcw.xinyumall.common.Result;
-import com.wcw.xinyumall.entity.dto.ProductPageDTO;
-import com.wcw.xinyumall.entity.pojo.ProductDO;
-import com.wcw.xinyumall.entity.vo.admin.request.ProductAddReqVO;
-import com.wcw.xinyumall.entity.vo.admin.request.ProductUpdateReqVO;
-import com.wcw.xinyumall.entity.vo.admin.response.ProductPageRespVO;
-import com.wcw.xinyumall.entity.vo.admin.response.ProductRespVO;
+import com.wcw.xinyumall.common.result.PageResult;
+import com.wcw.xinyumall.common.result.Result;
+import com.wcw.xinyumall.dto.ProductPageDTO;
+import com.wcw.xinyumall.entity.ProductDO;
+import com.wcw.xinyumall.vo.admin.request.ProductAddReqVO;
+import com.wcw.xinyumall.vo.admin.request.ProductUpdateReqVO;
+import com.wcw.xinyumall.vo.admin.response.ProductPageRespVO;
+import com.wcw.xinyumall.vo.admin.response.ProductRespVO;
 import com.wcw.xinyumall.service.ProductService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -29,13 +29,13 @@ import org.springframework.web.bind.annotation.*;
 public class ProductController {
 
     @Resource
-    private ProductService productService;
+    private ProductService productServiceImpl;
 
     @PostMapping
     @Operation(summary = "添加商品")
     public Result<Void> addProduct(@RequestBody @Validated ProductAddReqVO productAddReqVO){
         log.info("添加商品: {}", productAddReqVO);
-        productService.addProduct(productAddReqVO);
+        productServiceImpl.addProduct(productAddReqVO);
         return Result.success();
     }
 
@@ -43,7 +43,7 @@ public class ProductController {
     @Operation(summary = "删除商品")
     public Result<Void> deleteProduct(@PathVariable("id")@Min(value = 1L, message = "商品ID不能小于1") @NotNull(message = "商品ID不能为空") Long productId){
         log.info("删除商品: {}", productId);
-        productService.deleteProduct(productId);
+        productServiceImpl.deleteProduct(productId);
         return Result.success();
     }
 
@@ -52,7 +52,7 @@ public class ProductController {
     public Result<Void> updateProduct(@PathVariable("id") @Min(value = 1L, message = "商品ID不能小于1") @NotNull(message = "商品ID不能为空") Long productId,
                                 @RequestBody @Validated ProductUpdateReqVO  productUpdateReqVO){
         log.info("修改商品: {}", productUpdateReqVO);
-        productService.updateProduct(productId, productUpdateReqVO);
+        productServiceImpl.updateProduct(productId, productUpdateReqVO);
         return Result.success();
     }
 
@@ -61,7 +61,7 @@ public class ProductController {
     @Operation(summary = "获取商品信息")
     public Result<ProductRespVO> getProduct(@PathVariable("id") @Min(value = 1L, message = "商品ID不能小于1") @NotNull(message = "商品ID不能为空") Long productId){
         log.info("获取商品: {}", productId);
-        ProductDO product = productService.getProduct(productId,1);
+        ProductDO product = productServiceImpl.getProduct(productId,1);
         return Result.success(BeanUtil.copyProperties(product, ProductRespVO.class));
     }
 
@@ -84,7 +84,7 @@ public class ProductController {
         productPageDTO.setSort(sort);
         productPageDTO.setDesc(desc);
         productPageDTO.setIsAdmin(1);
-        PageResult<ProductDO> pageResult = productService.pageProduct(productPageDTO);
+        PageResult<ProductDO> pageResult = productServiceImpl.pageProduct(productPageDTO);
         return Result.success(new PageResult<>(pageResult.getTotal(),BeanUtil.copyToList(pageResult.getList(), ProductPageRespVO.class)));
     }
 
@@ -92,7 +92,7 @@ public class ProductController {
     @Operation(summary = "上下架商品")
     public Result<Void> updateProductStatus(@PathVariable("id") @Min(value = 1L, message = "商品ID不能小于1") @NotNull(message = "商品ID不能为空") Long productId){
         log.info("上下架商品: {}",productId);
-        productService.updateProductStatus(productId);
+        productServiceImpl.updateProductStatus(productId);
         return Result.success();
     }
 }

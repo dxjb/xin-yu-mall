@@ -1,9 +1,9 @@
 package com.wcw.xinyumall.controller.admin;
 
 import cn.hutool.core.bean.BeanUtil;
-import com.wcw.xinyumall.common.Result;
-import com.wcw.xinyumall.entity.dto.LoginDTO;
-import com.wcw.xinyumall.entity.vo.admin.request.LoginReqVO;
+import com.wcw.xinyumall.common.result.Result;
+import com.wcw.xinyumall.dto.LoginDTO;
+import com.wcw.xinyumall.vo.admin.request.LoginReqVO;
 import com.wcw.xinyumall.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -23,14 +23,14 @@ import org.springframework.web.bind.annotation.RestController;
 public class UserController {
 
     @Resource
-    private UserService userService;
+    private UserService userServiceImpl;
 
     @PostMapping("/login")
     @Operation(summary = "管理员登录", description = "根据用户名和密码登录")
     public Result<String> login(@RequestBody @Validated LoginReqVO loginReqVO){
         log.info("管理员登录: {}", loginReqVO);
         LoginDTO loginDTO = BeanUtil.copyProperties(loginReqVO, LoginDTO.class);
-        String token = userService.login(loginDTO);
+        String token = userServiceImpl.adminLogin(loginDTO);
         return Result.success(token);
     }
 }

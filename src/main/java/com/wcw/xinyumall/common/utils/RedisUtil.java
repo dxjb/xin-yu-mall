@@ -3,8 +3,11 @@ package com.wcw.xinyumall.common.utils;
 import cn.hutool.core.bean.BeanUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Component;
 
+import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 @Component
@@ -22,6 +25,11 @@ public class RedisUtil {
     //设置key-value和过期时间
     public void set(String key, Object value, long timeout, TimeUnit timeUnit) {
         redisTemplate.opsForValue().set(key, value, timeout, timeUnit);
+    }
+
+    //setnx
+    public Boolean setnx(String key, Object value, long timeout, TimeUnit timeUnit) {
+        return redisTemplate.opsForValue().setIfAbsent(key, value, timeout, timeUnit);
     }
 
     // 获取 key 对应的 value
@@ -89,5 +97,13 @@ public class RedisUtil {
     // 删除 Hash 值
     public void hdel(String key, String hashKey) {
         redisTemplate.opsForHash().delete(key, hashKey);
+    }
+
+    //lua脚本redis操作
+    public <T> Object lua(DefaultRedisScript<T> script, List<String> keys) {
+        return redisTemplate.execute(script, keys);
+    }
+    public <T> Object lua(DefaultRedisScript<T> script, List<String> keys, List<String> args) {
+        return redisTemplate.execute(script, keys, args);
     }
 }

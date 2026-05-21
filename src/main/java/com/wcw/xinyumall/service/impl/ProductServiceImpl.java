@@ -5,30 +5,50 @@ import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.wcw.xinyumall.common.PageResult;
+import com.wcw.xinyumall.common.result.PageResult;
 import com.wcw.xinyumall.common.enums.ResultCodeEnum;
 import com.wcw.xinyumall.common.exception.BusinessException;
 import com.wcw.xinyumall.common.utils.ProductSortUtil;
-import com.wcw.xinyumall.entity.dto.ProductPageDTO;
-import com.wcw.xinyumall.entity.pojo.CategoryDO;
-import com.wcw.xinyumall.entity.pojo.ProductDO;
-import com.wcw.xinyumall.entity.vo.admin.request.ProductAddReqVO;
-import com.wcw.xinyumall.entity.vo.admin.request.ProductUpdateReqVO;
+import com.wcw.xinyumall.common.utils.RedisUtil;
+import com.wcw.xinyumall.dto.ProductPageDTO;
+import com.wcw.xinyumall.dto.RedisData;
+import com.wcw.xinyumall.entity.CategoryDO;
+import com.wcw.xinyumall.entity.ProductDO;
+import com.wcw.xinyumall.vo.admin.request.ProductAddReqVO;
+import com.wcw.xinyumall.vo.admin.request.ProductUpdateReqVO;
 import com.wcw.xinyumall.mapper.ProductMapper;
 import com.wcw.xinyumall.service.CategoryService;
 import com.wcw.xinyumall.service.ProductService;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.rocketmq.spring.core.RocketMQTemplate;
+import org.apache.rocketmq.spring.support.RocketMQHeaders;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
+import org.springframework.messaging.support.MessageBuilder;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.List;
+
+import static com.wcw.xinyumall.common.constants.CaffeineConstants.PRODUCT_CACHE;
+import static com.wcw.xinyumall.common.constants.CaffeineConstants.PRODUCT_CACHE_KEY;
+import static com.wcw.xinyumall.common.constants.RedisConstsants.*;
+import static com.wcw.xinyumall.common.constants.RocketMQConstants.PRODUCT_CACHE_UPDATE_TAG;
+import static com.wcw.xinyumall.common.constants.RocketMQConstants.PRODUCT_TOPIC;
 
 @Service
 @Slf4j
 public class ProductServiceImpl extends ServiceImpl<ProductMapper, ProductDO> implements ProductService {
 
     @Resource
-    private CategoryService categoryService;
+    private CategoryService categoryServiceImpl;
+    @Resource
+    private RedisUtil redisUtil;
+    @Resource
+    private CacheManager cacheManager;
+    @Resource
+    private RocketMQTemplate rocketMQTemplate;
 
     /**
      * 分页查询商品
@@ -76,14 +96,53 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, ProductDO> im
      */
     @Override
     public ProductDO getProduct(Long id,Integer isAdmin) {
-        ProductDO productDO = this.lambdaQuery()
-                .eq(ProductDO::getId, id)
-                .one();
-        if (productDO == null || isAdmin == 0 && productDO.getDeleted() == 1){
-            throw new BusinessException(ResultCodeEnum.PRODUCT_NOT_EXIST);
+        if (isAdmin == 1) {
+            ProductDO productDO = this.lambdaQuery()
+                    .eq(ProductDO::getId, id)
+                    .one();
+            if (productDO == null){
+                throw new BusinessException(ResultCodeEnum.PRODUCT_NOT_EXIST);
+            }
+            return productDO;
         }
-        if (isAdmin==0 && productDO.getStatus() == 0){
-            throw new BusinessException(ResultCodeEnum.PRODUCT_OFF_SALE);
+        //本地缓存
+        Cache productCache = cacheManager.getCache(PRODUCT_CACHE);
+        ProductDO productDO;
+        if (productCache!=null) {
+            productDO = productCache.get(PRODUCT_CACHE_KEY + id, ProductDO.class);
+            if (productDO!= null){
+                return productDO;
+            }
+        }
+        //redis缓存
+        RedisData<ProductDO> redisData = redisUtil.get(REDIS_PRODUCT_CACHE + id, RedisData.class);
+        if (redisData == null){
+            //异步更新缓存
+            Boolean lock = redisUtil.setnx(PRODUCT_CACHE_LOCK + id,id, PRODUCT_CACHE_LOCK_EXPIRE, PRODUCT_CACHE_LOCK_EXPIRE_UNIT);
+            if (lock){
+                updateProductCache(id);
+            }
+            throw new BusinessException(ResultCodeEnum.SERVER_BUSY);
+        }
+        productDO = redisData.getData();
+        if (redisData.getExpireTime().isBefore(LocalDateTime.now())){
+            //异步更新缓存
+            Boolean lock = redisUtil.setnx(PRODUCT_CACHE_LOCK + id,id, PRODUCT_CACHE_LOCK_EXPIRE, PRODUCT_CACHE_LOCK_EXPIRE_UNIT);
+            if (lock){
+                updateProductCache(id);
+            }
+            if (productDO == null){
+                throw new BusinessException(ResultCodeEnum.NOT_FOUND);
+            }
+            return productDO;
+        }
+        if (productDO == null){
+            //防止缓存穿透
+            throw new BusinessException(ResultCodeEnum.NOT_FOUND);
+        }
+        //redis存在有效缓存
+        if (productCache!=null) {
+            productCache.put(PRODUCT_CACHE_KEY + id, productDO);
         }
         return productDO;
     }
@@ -105,7 +164,7 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, ProductDO> im
             throw new BusinessException(ResultCodeEnum.PRODUCT_EXIST);
         }
         Long categoryId = productAddReqVO.getCategoryId();
-        CategoryDO categoryDO = categoryService.lambdaQuery()
+        CategoryDO categoryDO = categoryServiceImpl.lambdaQuery()
                 .eq(CategoryDO::getId, categoryId)
                 .one();
         if (categoryDO == null||categoryDO.getDeleted() == 1){
@@ -139,6 +198,11 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, ProductDO> im
         if (!delete){
             throw new BusinessException(ResultCodeEnum.PRODUCT_DELETE_FAIL);
         }
+        redisUtil.delete(REDIS_PRODUCT_CACHE + productId);
+        Cache productCache = cacheManager.getCache(PRODUCT_CACHE);
+        if (productCache!=null) {
+            productCache.evict(PRODUCT_CACHE_KEY+productId);
+        }
     }
 
     /**
@@ -164,7 +228,7 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, ProductDO> im
             throw new BusinessException(ResultCodeEnum.PRODUCT_NOT_EXIST);
         }
         Long categoryId = productUpdateReqVO.getCategoryId();
-        CategoryDO categoryDO = categoryService.lambdaQuery()
+        CategoryDO categoryDO = categoryServiceImpl.lambdaQuery()
                 .eq(CategoryDO::getId, categoryId)
                 .one();
         if (categoryDO == null||categoryDO.getDeleted() == 1){
@@ -179,6 +243,11 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, ProductDO> im
         boolean update = this.updateById(productAddDO);
         if (!update){
             throw new BusinessException(ResultCodeEnum.PRODUCT_UPDATE_FAIL);
+        }
+        redisUtil.delete(REDIS_PRODUCT_CACHE + productId);
+        Cache productCache = cacheManager.getCache(PRODUCT_CACHE);
+        if (productCache!=null) {
+            productCache.evict(PRODUCT_CACHE_KEY+productId);
         }
     }
 
@@ -210,5 +279,21 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, ProductDO> im
         if (!update){
             throw new BusinessException(ResultCodeEnum.PRODUCT_UPDATE_FAIL);
         }
+        redisUtil.delete(REDIS_PRODUCT_CACHE + productId);
+        Cache productCache = cacheManager.getCache(PRODUCT_CACHE);
+        if (productCache!=null) {
+            productCache.evict(PRODUCT_CACHE_KEY+productId);
+        }
+    }
+
+    private void updateProductCache(Long productId){
+        rocketMQTemplate.syncSend(
+                PRODUCT_TOPIC+':'+PRODUCT_CACHE_UPDATE_TAG,
+                MessageBuilder
+                        .withPayload(productId)
+                        .setHeader(RocketMQHeaders.KEYS, productId)
+                        .build(),
+                5000
+        );
     }
 }

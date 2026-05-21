@@ -1,7 +1,7 @@
 package com.wcw.xinyumall.common.utils;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.wcw.xinyumall.entity.pojo.ProductDO;
+import com.wcw.xinyumall.entity.ProductDO;
 
 import java.util.HashMap;
 import java.util.Map;

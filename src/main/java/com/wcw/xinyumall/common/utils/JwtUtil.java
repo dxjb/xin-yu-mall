@@ -2,6 +2,7 @@ package com.wcw.xinyumall.common.utils;
 
 import com.wcw.xinyumall.common.enums.ResultCodeEnum;
 import com.wcw.xinyumall.common.exception.BusinessException;
+import com.wcw.xinyumall.dto.LoginUserDTO;
 import com.wcw.xinyumall.properties.JwtProperties;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
@@ -30,12 +31,14 @@ public class JwtUtil {
      * @param userId 用户ID
      * @return JWT token
      */
-    public String generateToken(Long userId) {
+    public String generateToken(Long userId, Integer role) {
         SecretKey key = Keys.hmacShaKeyFor(jwtProperties.getSecret().getBytes(StandardCharsets.UTF_8));
+        long expiration = jwtProperties.getExpiration() == null ? 6L * 60 * 60 * 1000 : jwtProperties.getExpiration();
         return Jwts.builder()
                 .setSubject(String.valueOf(userId))                       // 设置主题
+                .claim("role", role == null ? 0 : role)
                 .setIssuedAt(new Date())                                  // 签发时间
-                .setExpiration(new Date(System.currentTimeMillis() + 6L * 60 * 60 * 1000)) // 6小时过期
+                .setExpiration(new Date(System.currentTimeMillis() + expiration))
                 .signWith(key, SignatureAlgorithm.HS256)                 // HS256 算法签名
                 .compact();
     }
@@ -46,7 +49,7 @@ public class JwtUtil {
      * @param token JWT token
      * @return 用户ID
      */
-    public Long parseToken(String token) {
+    public LoginUserDTO parseToken(String token) {
         SecretKey key = Keys.hmacShaKeyFor(jwtProperties.getSecret().getBytes(StandardCharsets.UTF_8));
 
         try {
@@ -56,7 +59,8 @@ public class JwtUtil {
                     .parseClaimsJws(token)
                     .getBody();
 
-            return Long.valueOf(claims.getSubject());
+            Integer role = claims.get("role", Integer.class);
+            return new LoginUserDTO(Long.valueOf(claims.getSubject()), role == null ? 0 : role);
         } catch (ExpiredJwtException e) {
             throw new BusinessException(ResultCodeEnum.USER_LOGIN_EXPIR);
         } catch (JwtException e) {

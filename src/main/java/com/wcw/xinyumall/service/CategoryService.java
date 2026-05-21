@@ -1,15 +1,15 @@
 package com.wcw.xinyumall.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.wcw.xinyumall.common.PageResult;
-import com.wcw.xinyumall.entity.pojo.CategoryDO;
-import com.wcw.xinyumall.entity.vo.admin.request.CategoryAddReqVO;
-import com.wcw.xinyumall.entity.vo.admin.request.CategoryStatusReqVO;
-import com.wcw.xinyumall.entity.vo.admin.request.CategoryUpdateReqVO;
-import com.wcw.xinyumall.entity.vo.admin.response.CategoryPageRespVO;
-import com.wcw.xinyumall.entity.vo.admin.response.CategoryRespVO;
-import com.wcw.xinyumall.entity.vo.admin.response.CategoryTreeRespVO;
-import com.wcw.xinyumall.entity.vo.app.response.ChildrenCategoryRespVO;
+import com.wcw.xinyumall.common.result.PageResult;
+import com.wcw.xinyumall.entity.CategoryDO;
+import com.wcw.xinyumall.vo.admin.request.CategoryAddReqVO;
+import com.wcw.xinyumall.vo.admin.request.CategoryStatusReqVO;
+import com.wcw.xinyumall.vo.admin.request.CategoryUpdateReqVO;
+import com.wcw.xinyumall.vo.admin.response.CategoryPageRespVO;
+import com.wcw.xinyumall.vo.admin.response.CategoryRespVO;
+import com.wcw.xinyumall.vo.admin.response.CategoryTreeRespVO;
+import com.wcw.xinyumall.vo.app.response.ChildrenCategoryRespVO;
 
 import java.util.List;
 

@@ -1,11 +1,14 @@
 package com.wcw.xinyumall.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.wcw.xinyumall.entity.dto.LoginDTO;
-import com.wcw.xinyumall.entity.pojo.UserDO;
-import com.wcw.xinyumall.entity.vo.app.request.*;
-import com.wcw.xinyumall.entity.vo.app.response.MyInfoRespVO;
-import com.wcw.xinyumall.entity.vo.app.response.UserInfoRespVO;
+import com.wcw.xinyumall.dto.LoginDTO;
+import com.wcw.xinyumall.entity.UserDO;
+import com.wcw.xinyumall.vo.app.request.CheckCodeReqVO;
+import com.wcw.xinyumall.vo.app.request.PasswordUpdateReqVO;
+import com.wcw.xinyumall.vo.app.request.RegisterReqVO;
+import com.wcw.xinyumall.vo.app.request.UserUpdateReqVO;
+import com.wcw.xinyumall.vo.app.response.MyInfoRespVO;
+import com.wcw.xinyumall.vo.app.response.UserInfoRespVO;
 
 public interface UserService extends IService<UserDO> {
     /**
@@ -27,6 +30,13 @@ public interface UserService extends IService<UserDO> {
      * @return
      */
     String login(LoginDTO loginDTO);
+
+    /**
+     * 管理员登录
+     * @param loginDTO
+     * @return
+     */
+    String adminLogin(LoginDTO loginDTO);
 
     /**
      * 更新用户信息

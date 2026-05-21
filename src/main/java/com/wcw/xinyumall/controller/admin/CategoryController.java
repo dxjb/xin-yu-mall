@@ -1,13 +1,13 @@
 package com.wcw.xinyumall.controller.admin;
 
-import com.wcw.xinyumall.common.PageResult;
-import com.wcw.xinyumall.common.Result;
-import com.wcw.xinyumall.entity.vo.admin.request.CategoryAddReqVO;
-import com.wcw.xinyumall.entity.vo.admin.request.CategoryStatusReqVO;
-import com.wcw.xinyumall.entity.vo.admin.request.CategoryUpdateReqVO;
-import com.wcw.xinyumall.entity.vo.admin.response.CategoryPageRespVO;
-import com.wcw.xinyumall.entity.vo.admin.response.CategoryRespVO;
-import com.wcw.xinyumall.entity.vo.admin.response.CategoryTreeRespVO;
+import com.wcw.xinyumall.common.result.PageResult;
+import com.wcw.xinyumall.common.result.Result;
+import com.wcw.xinyumall.vo.admin.request.CategoryAddReqVO;
+import com.wcw.xinyumall.vo.admin.request.CategoryStatusReqVO;
+import com.wcw.xinyumall.vo.admin.request.CategoryUpdateReqVO;
+import com.wcw.xinyumall.vo.admin.response.CategoryPageRespVO;
+import com.wcw.xinyumall.vo.admin.response.CategoryRespVO;
+import com.wcw.xinyumall.vo.admin.response.CategoryTreeRespVO;
 import com.wcw.xinyumall.service.CategoryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -29,7 +29,7 @@ import java.util.List;
 public class CategoryController {
 
     @Resource
-    private CategoryService categoryService;
+    private CategoryService categoryServiceImpl;
 
     @GetMapping("/list")
     @Operation(summary = "获取分类列表")
@@ -39,7 +39,7 @@ public class CategoryController {
                                                                @RequestParam(value = "keyword",required = false)String  keyword,
                                                                @RequestParam(value = "status",required = false)@Min(value = 0, message = "状态不能小于0")@Max(value = 1, message = "状态不能大于1") Integer status) {
         log.info("分页获取分类列表: page={}, size={}", pageNo, pageSize);
-        PageResult<CategoryPageRespVO> pageResult = categoryService.pageCategory(pageNo, pageSize, level, keyword, status);
+        PageResult<CategoryPageRespVO> pageResult = categoryServiceImpl.pageCategory(pageNo, pageSize, level, keyword, status);
         return Result.success(pageResult);
     }
 
@@ -47,7 +47,7 @@ public class CategoryController {
     @Operation(summary = "获取分类树")
     public Result<List<CategoryTreeRespVO>> getCategoryTree() {
         log.info("获取分类树");
-        List<CategoryTreeRespVO> categoryTree = categoryService.getCategoryTree();
+        List<CategoryTreeRespVO> categoryTree = categoryServiceImpl.getCategoryTree();
         return Result.success(categoryTree);
     }
 
@@ -55,7 +55,7 @@ public class CategoryController {
     @Operation(summary = "获取分类详情")
     public Result<CategoryRespVO> getCategory(@PathVariable("id") @NotNull(message = "分类ID不能为空") @Min(value = 1, message = "分类ID不能小于1") Long categoryId) {
         log.info("获取分类详情: id={}", categoryId);
-        CategoryRespVO categoryRespVO = categoryService.getCategory(categoryId);
+        CategoryRespVO categoryRespVO = categoryServiceImpl.getCategory(categoryId);
         return Result.success(categoryRespVO);
     }
 
@@ -63,7 +63,7 @@ public class CategoryController {
     @Operation(summary = "添加分类")
     public Result<Void> addCategory(@RequestBody @Validated CategoryAddReqVO categoryAddReqVO) {
         log.info("添加分类: {}", categoryAddReqVO);
-        categoryService.addCategory(categoryAddReqVO);
+        categoryServiceImpl.addCategory(categoryAddReqVO);
         return Result.success();
     }
 
@@ -72,7 +72,7 @@ public class CategoryController {
     public Result<Void> updateCategory(@PathVariable("id") @Min(value = 1, message = "分类ID不能小于1") @NotNull(message = "分类ID不能为空") Long categoryId,
                                  @RequestBody @Validated CategoryUpdateReqVO categoryUpdateReqVO) {
         log.info("修改分类: {}", categoryUpdateReqVO);
-        categoryService.updateCategory(categoryId,categoryUpdateReqVO);
+        categoryServiceImpl.updateCategory(categoryId,categoryUpdateReqVO);
         return Result.success();
     }
 
@@ -81,7 +81,7 @@ public class CategoryController {
     public Result<Void> updateCategoryStatus(@PathVariable("id") @Min(value = 1, message = "分类ID不能小于1") @NotNull(message = "分类ID不能为空") Long categoryId,
                                        @RequestBody @Validated CategoryStatusReqVO categoryStatusReqVO) {
         log.info("修改分类状态: id={}, status={}", categoryId, categoryStatusReqVO.getStatus());
-        categoryService.updateCategoryStatus(categoryId, categoryStatusReqVO);
+        categoryServiceImpl.updateCategoryStatus(categoryId, categoryStatusReqVO);
         return Result.success();
     }
 
@@ -89,7 +89,7 @@ public class CategoryController {
     @Operation(summary = "删除分类")
     public Result<Void> deleteCategory(@PathVariable("id") @Min(value = 1, message = "分类ID不能小于1") @NotNull(message = "分类ID不能为空") Long categoryId) {
         log.info("删除分类: id={}", categoryId);
-        categoryService.deleteCategory(categoryId);
+        categoryServiceImpl.deleteCategory(categoryId);
         return Result.success();
     }
 }

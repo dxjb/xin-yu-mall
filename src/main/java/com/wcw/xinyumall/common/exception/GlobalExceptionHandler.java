@@ -1,6 +1,6 @@
 package com.wcw.xinyumall.common.exception;
 
-import com.wcw.xinyumall.common.Result;
+import com.wcw.xinyumall.common.result.Result;
 import com.wcw.xinyumall.common.enums.ResultCodeEnum;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;

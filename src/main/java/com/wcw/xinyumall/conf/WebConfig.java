@@ -20,6 +20,8 @@ public class WebConfig implements WebMvcConfigurer {
                 .excludePathPatterns("/app/user/login",
                         "/app/user/login/register",
                         "/app/user/login/checkCode",
-                        "/admin/auth/login");
+                        "/admin/user/login",
+                        "/app/payOrder/callback");
+
     }
 }

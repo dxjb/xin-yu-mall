@@ -1,11 +1,11 @@
 package com.wcw.xinyumall.controller.app;
 
 import cn.hutool.core.bean.BeanUtil;
-import com.wcw.xinyumall.common.Result;
-import com.wcw.xinyumall.entity.pojo.ReceiverDO;
-import com.wcw.xinyumall.entity.vo.app.request.ReceiverCreateReqVO;
-import com.wcw.xinyumall.entity.vo.app.request.ReceiverUpdateReqVO;
-import com.wcw.xinyumall.entity.vo.app.response.ReceiverRespVO;
+import com.wcw.xinyumall.common.result.Result;
+import com.wcw.xinyumall.entity.ReceiverDO;
+import com.wcw.xinyumall.vo.app.request.ReceiverCreateReqVO;
+import com.wcw.xinyumall.vo.app.request.ReceiverUpdateReqVO;
+import com.wcw.xinyumall.vo.app.response.ReceiverRespVO;
 import com.wcw.xinyumall.service.ReceiverService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -26,13 +26,13 @@ import java.util.List;
 public class ReceiverController {
 
     @Resource
-    private ReceiverService receiverService;
+    private ReceiverService receiverServiceImpl;
 
     @PostMapping
     @Operation(summary = "创建收货人信息")
     public Result<Void> createReceiver(@RequestBody ReceiverCreateReqVO receiverCreateReqVO) {
         log.info("创建收货人信息:{}", receiverCreateReqVO);
-        receiverService.createReceiver(receiverCreateReqVO);
+        receiverServiceImpl.createReceiver(receiverCreateReqVO);
         return Result.success();
     }
 
@@ -40,7 +40,7 @@ public class ReceiverController {
     @Operation(summary = "删除收货人信息")
     public Result<Void> deleteReceiver(@PathVariable @NotNull(message = "收件信息id不能为空")@Min(value = 1L, message = "收件信息id不能小于1") Long id) {
         log.info("删除收货人信息:{}", id);
-        receiverService.deleteReceiver(id);
+        receiverServiceImpl.deleteReceiver(id);
         return Result.success();
     }
 
@@ -49,7 +49,7 @@ public class ReceiverController {
     public Result<Void> updateReceiver(@PathVariable @NotNull(message = "收件信息id不能为空")@Min(value = 1L, message = "收件信息id不能小于1") Long id,
                                  @RequestBody ReceiverUpdateReqVO receiverUpdateReqVO) {
         log.info("修改收货人信息:{}", id);
-        receiverService.updateReceiver(id,receiverUpdateReqVO);
+        receiverServiceImpl.updateReceiver(id,receiverUpdateReqVO);
         return Result.success();
     }
 
@@ -57,7 +57,7 @@ public class ReceiverController {
     @Operation(summary = "设置默认收货人信息")
     public Result<Void> selectedReceiver(@PathVariable @NotNull(message = "收件信息id不能为空")@Min(value = 1L, message = "收件信息id不能小于1") Long id) {
         log.info("设置默认收货人信息:{}", id);
-        receiverService.selectedReceiver(id);
+        receiverServiceImpl.selectedReceiver(id);
         return Result.success();
     }
 
@@ -65,7 +65,7 @@ public class ReceiverController {
     @Operation(summary = "获取收货信息详情")
     public Result<ReceiverRespVO> detail(@PathVariable @NotNull(message = "收件信息id不能为空")@Min(value = 1L, message = "收件信息id不能小于1") Long id) {
         log.info("获取收货人信息:{}", id);
-        ReceiverDO receiverDO =receiverService.getDetail(id,0);
+        ReceiverDO receiverDO = receiverServiceImpl.getDetail(id,0);
         return Result.success(BeanUtil.copyProperties(receiverDO, ReceiverRespVO.class));
     }
 
@@ -73,7 +73,7 @@ public class ReceiverController {
     @Operation(summary = "获取收货信息列表")
     public Result<List<ReceiverRespVO>> list() {
         log.info("获取收货人信息列表");
-        List<ReceiverRespVO> list =receiverService.getList();
+        List<ReceiverRespVO> list = receiverServiceImpl.getList();
         return Result.success(list);
     }
 }

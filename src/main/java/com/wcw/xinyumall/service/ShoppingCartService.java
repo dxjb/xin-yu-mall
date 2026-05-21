@@ -1,11 +1,8 @@
 package com.wcw.xinyumall.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.wcw.xinyumall.entity.pojo.ShoppingCartDO;
-import com.wcw.xinyumall.entity.vo.app.request.ShoppingCartAddReqVO;
-import com.wcw.xinyumall.entity.vo.app.response.ShoppingCartRespVO;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotNull;
+import com.wcw.xinyumall.entity.ShoppingCartDO;
+import com.wcw.xinyumall.vo.app.response.ShoppingCartRespVO;
 
 import java.math.BigDecimal;
 import java.util.List;

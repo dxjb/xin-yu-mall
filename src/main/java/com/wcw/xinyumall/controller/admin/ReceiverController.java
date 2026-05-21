@@ -1,9 +1,9 @@
 package com.wcw.xinyumall.controller.admin;
 
 import cn.hutool.core.bean.BeanUtil;
-import com.wcw.xinyumall.common.Result;
-import com.wcw.xinyumall.entity.pojo.ReceiverDO;
-import com.wcw.xinyumall.entity.vo.admin.response.ReceiverRespVO;
+import com.wcw.xinyumall.common.result.Result;
+import com.wcw.xinyumall.entity.ReceiverDO;
+import com.wcw.xinyumall.vo.admin.response.ReceiverRespVO;
 import com.wcw.xinyumall.service.ReceiverService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -25,13 +25,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class ReceiverController {
 
     @Resource
-    private ReceiverService receiverService;
+    private ReceiverService receiverServiceImpl;
 
     @GetMapping("/{id}")
     @Operation(summary = "获取收货信息详情")
     public Result<ReceiverRespVO> detail(@PathVariable @NotNull(message = "收件信息id不能为空") @Min(value = 1L, message = "收件信息id不能小于1") Long id) {
         log.info("获取收货信息详情:{}", id);
-        ReceiverDO receiverDO = receiverService.getDetail(id,1);
+        ReceiverDO receiverDO = receiverServiceImpl.getDetail(id,1);
         return Result.success(BeanUtil.copyProperties(receiverDO, ReceiverRespVO.class));
     }
 }

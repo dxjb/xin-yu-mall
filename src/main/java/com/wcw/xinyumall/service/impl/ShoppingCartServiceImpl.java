@@ -5,25 +5,31 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.wcw.xinyumall.common.enums.ResultCodeEnum;
 import com.wcw.xinyumall.common.exception.BusinessException;
 import com.wcw.xinyumall.common.utils.ContextUtil;
-import com.wcw.xinyumall.entity.pojo.ProductDO;
-import com.wcw.xinyumall.entity.pojo.ShoppingCartDO;
-import com.wcw.xinyumall.entity.vo.app.response.ShoppingCartRespVO;
+import com.wcw.xinyumall.entity.ProductDO;
+import com.wcw.xinyumall.entity.ShoppingCartDO;
+import com.wcw.xinyumall.vo.app.response.ShoppingCartRespVO;
 import com.wcw.xinyumall.mapper.ShoppingCartMapper;
 import com.wcw.xinyumall.service.ProductService;
 import com.wcw.xinyumall.service.ShoppingCartService;
 import jakarta.annotation.Resource;
+import org.redisson.api.RLock;
+import org.redisson.api.RedissonClient;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.util.List;
 
+import static com.wcw.xinyumall.common.constants.RedisConstsants.SHOPPING_CART_LOCK;
+
 @Service
 public class ShoppingCartServiceImpl extends ServiceImpl<ShoppingCartMapper, ShoppingCartDO> implements ShoppingCartService {
 
     @Resource
-    private ProductService productService;
+    private ProductService productServiceImpl;
     @Resource
     private ShoppingCartMapper shoppingCartMapper;
+    @Resource
+    private RedissonClient redissonClient;
 
     /**
      * 添加购物车
@@ -33,41 +39,49 @@ public class ShoppingCartServiceImpl extends ServiceImpl<ShoppingCartMapper, Sho
     @Override
     public void addShoppingCart(Long productId,Integer count) {
         Long userId = ContextUtil.getUserId();
-        ProductDO productDO = productService.lambdaQuery()
-                .eq(ProductDO::getId, productId)
-                .one();
-        if (productDO == null||productDO.getDeleted()==1){
-            throw new BusinessException(ResultCodeEnum.PRODUCT_NOT_EXIST);
-        }
-        if(productDO.getStatus()==0){
-            throw new BusinessException(ResultCodeEnum.PRODUCT_OFF_SALE);
-        }
-        ShoppingCartDO shoppingCart = this.lambdaQuery()
-                .eq(ShoppingCartDO::getUserId, userId)
-                .eq(ShoppingCartDO::getProductId, productId)
-                .one();
-        if (shoppingCart == null){
-            //新增
-            shoppingCart = new ShoppingCartDO();
-            shoppingCart.setUserId(userId);
-            shoppingCart.setProductId(productId);
-            shoppingCart.setCount(count);
-            shoppingCart.setProductName(productDO.getName());
-            shoppingCart.setProductCover(productDO.getCover());
-            shoppingCart.setProductPrice(productDO.getPrice());
-            boolean save = this.save(shoppingCart);
-            if (!save){
-                throw new BusinessException(ResultCodeEnum.SHOPPING_CART_ADD_FAIL);
+        RLock lock = redissonClient.getLock(SHOPPING_CART_LOCK+ "userId:"+userId + "productId:"+ productId);
+        lock.lock();
+        try {
+            ProductDO productDO = productServiceImpl.lambdaQuery()
+                    .eq(ProductDO::getId, productId)
+                    .one();
+            if (productDO == null||productDO.getDeleted()==1){
+                throw new BusinessException(ResultCodeEnum.PRODUCT_NOT_EXIST);
             }
-        }
-        else{
-            //添加数量
-            count=count+shoppingCart.getCount();
-            shoppingCart.setCount(count);
-            boolean update = this.updateById(shoppingCart);
-            if (!update){
-                throw new BusinessException(ResultCodeEnum.SHOPPING_CART_COUNT_UPDATE_FAIL);
+            if(productDO.getStatus()==0){
+                throw new BusinessException(ResultCodeEnum.PRODUCT_OFF_SALE);
             }
+            ShoppingCartDO shoppingCart = this.lambdaQuery()
+                    .eq(ShoppingCartDO::getUserId, userId)
+                    .eq(ShoppingCartDO::getProductId, productId)
+                    .one();
+            if (shoppingCart == null){
+                //新增
+                shoppingCart = new ShoppingCartDO();
+                shoppingCart.setUserId(userId);
+                shoppingCart.setProductId(productId);
+                shoppingCart.setCount(count);
+                shoppingCart.setProductName(productDO.getName());
+                shoppingCart.setProductCover(productDO.getCover());
+                shoppingCart.setProductPrice(productDO.getPrice());
+                boolean save = this.save(shoppingCart);
+                if (!save){
+                    throw new BusinessException(ResultCodeEnum.SHOPPING_CART_ADD_FAIL);
+                }
+            }
+            else{
+                //添加数量
+                count=count+shoppingCart.getCount();
+                shoppingCart.setCount(count);
+                boolean update = this.updateById(shoppingCart);
+                if (!update){
+                    throw new BusinessException(ResultCodeEnum.SHOPPING_CART_COUNT_UPDATE_FAIL);
+                }
+            }
+        } catch (BusinessException e) {
+            throw e;
+        } finally {
+            lock.unlock();
         }
     }
 
@@ -79,52 +93,68 @@ public class ShoppingCartServiceImpl extends ServiceImpl<ShoppingCartMapper, Sho
     @Override
     public void adjustCartCount(Long cartId, Integer count) {
         Long userId = ContextUtil.getUserId();
-        ShoppingCartDO shoppingCartDO = this.lambdaQuery()
-                .eq(ShoppingCartDO::getId, cartId)
-                .one();
-        if (shoppingCartDO == null){
-            throw new BusinessException(ResultCodeEnum.SHOPPING_CART_NOT_EXIST);
-        }
-        if (!shoppingCartDO.getUserId().equals(userId)){
-            throw new BusinessException(ResultCodeEnum.FORBIDDEN);
-        }
-        count=count+shoppingCartDO.getCount();
-        if (count<=0){
-            boolean delete = this.removeById(shoppingCartDO);
-            if (!delete){
-                throw new BusinessException(ResultCodeEnum.SHOPPING_CART_DELETE_FAIL);
+        RLock lock = redissonClient.getLock(SHOPPING_CART_LOCK + cartId);
+        lock.lock();
+        try {
+            ShoppingCartDO shoppingCartDO = this.lambdaQuery()
+                    .eq(ShoppingCartDO::getId, cartId)
+                    .one();
+            if (shoppingCartDO == null){
+                throw new BusinessException(ResultCodeEnum.SHOPPING_CART_NOT_EXIST);
             }
-        }
-        else{
-            shoppingCartDO.setCount(count);
-            boolean update = this.updateById(shoppingCartDO);
-            if (!update){
-                throw new BusinessException(ResultCodeEnum.SHOPPING_CART_COUNT_UPDATE_FAIL);
+            if (!shoppingCartDO.getUserId().equals(userId)){
+                throw new BusinessException(ResultCodeEnum.FORBIDDEN);
             }
+            count=count+shoppingCartDO.getCount();
+            if (count<=0){
+                boolean delete = this.removeById(shoppingCartDO);
+                if (!delete){
+                    throw new BusinessException(ResultCodeEnum.SHOPPING_CART_DELETE_FAIL);
+                }
+            }
+            else{
+                shoppingCartDO.setCount(count);
+                boolean update = this.updateById(shoppingCartDO);
+                if (!update){
+                    throw new BusinessException(ResultCodeEnum.SHOPPING_CART_COUNT_UPDATE_FAIL);
+                }
+            }
+        } catch (BusinessException e) {
+            throw e;
+        } finally {
+            lock.unlock();
         }
     }
 
     /**
-     * 指定修改购物车商品数量
+     * 修改购物车商品数量为指定数量
      * @param cartId
      * @param count
      */
     @Override
     public void updateCartCount(Long cartId, Integer count) {
         Long userId = ContextUtil.getUserId();
-        ShoppingCartDO shoppingCartDO = this.lambdaQuery()
-                .eq(ShoppingCartDO::getId, cartId)
-                .one();
-        if (shoppingCartDO == null){
-            throw new BusinessException(ResultCodeEnum.SHOPPING_CART_NOT_EXIST);
-        }
-        if (!shoppingCartDO.getUserId().equals(userId)){
-            throw new BusinessException(ResultCodeEnum.FORBIDDEN);
-        }
-        shoppingCartDO.setCount(count);
-        boolean update = this.updateById(shoppingCartDO);
-        if (!update){
-            throw new BusinessException(ResultCodeEnum.SHOPPING_CART_COUNT_UPDATE_FAIL);
+        RLock lock = redissonClient.getLock(SHOPPING_CART_LOCK + cartId);
+        lock.lock();
+        try {
+            ShoppingCartDO shoppingCartDO = this.lambdaQuery()
+                    .eq(ShoppingCartDO::getId, cartId)
+                    .one();
+            if (shoppingCartDO == null){
+                throw new BusinessException(ResultCodeEnum.SHOPPING_CART_NOT_EXIST);
+            }
+            if (!shoppingCartDO.getUserId().equals(userId)){
+                throw new BusinessException(ResultCodeEnum.FORBIDDEN);
+            }
+            shoppingCartDO.setCount(count);
+            boolean update = this.updateById(shoppingCartDO);
+            if (!update){
+                throw new BusinessException(ResultCodeEnum.SHOPPING_CART_COUNT_UPDATE_FAIL);
+            }
+        } catch (BusinessException e) {
+            throw e;
+        } finally {
+            lock.unlock();
         }
     }
 

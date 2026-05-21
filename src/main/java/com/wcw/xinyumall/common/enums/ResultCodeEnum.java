@@ -44,7 +44,7 @@ public enum ResultCodeEnum {
     CATEGORY_EXIST(3003, "分类已存在"),
     CATEGORY_CHILD_EXIST(3004, "子分类存在"),
     CATEGORY_DISABLE(3005, "分类已禁用"),
-    CATEGORY_FATHER_DISABLE(3006, "父分类已禁用"),
+    CATEGORY_FATHER_DISABLE(3006, "父分类不可用"),
     CATEGORY_ENABLE(3007, "分类已启用"),
     CATEGORY_CHILD_ENABLE(3008, "子分类已启用"),
     CATEGORY_ADD_FAIL(3009, "分类添加失败"),
@@ -68,8 +68,31 @@ public enum ResultCodeEnum {
     RECEIVER_DELETE_FAIL(5004, "收货人信息删除失败"),
     RECEIVER_SELECTED_FAIL(5005, "设置默认收件信息失败"),
 
+    // ===== 订单业务错误 =====
+    SHOPPING_CART_ERROR(6001, "购物车信息异常"),
+    PRODUCT_INFORMATION_ERROR(6002,"商品信息异常"),
+    ORDER_NOT_EXIST(6003, "订单不存在"),
+    ORDER_CREATE_FAIL(6004, "订单创建失败"),
+    ORDER_CANNOT_CANCEL(6005, "订单不能取消"),
+    PRODUCT_STOCK_NOT_ENOUGH(6006, "商品库存不足"),
+    ORDER_CANCEL_FAIL(6007, "订单取消失败"),
+    ORDER_CREATE_REPEAT(6008, "请勿重复下单"),
+    ORDER_CANCEL_REPEAT(6009, "请勿重复取消"),
+    ORDER_NOT_PAID(6010, "订单未支付"),
+    ORDER_REFUND_FAIL(6011, "订单退款失败"),
+
+    // ===== 支付业务错误 =====
+    PAY_NOT_EXIST(7001, "支付不存在"),
+    ORDER_CANNOT_PAY(7002, "订单不能支付"),
+    ORDER_PAY_REPEAT(7003, "请勿重复支付"),
+    ORDER_PAY_FAIL(7004, "订单支付失败"),
+    PAY_SIGN_ERROR(7005, "签名错误"),
+    PAY_AMOUNT_ERROR(7006, "支付金额错误"),
+    ORDER_EXPIRED(7007, "订单已过期"),
+
+
     // ===== 系统错误 =====
-    SYSTEM_ERROR(500, "系统错误");
+    SERVER_BUSY(500, "服务器繁忙，请稍后再试");
 
     private final Integer code;
     private final String message;

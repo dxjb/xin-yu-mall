@@ -4,36 +4,52 @@ import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.wcw.xinyumall.common.PageResult;
+import com.wcw.xinyumall.common.result.PageResult;
 import com.wcw.xinyumall.common.enums.ResultCodeEnum;
 import com.wcw.xinyumall.common.exception.BusinessException;
-import com.wcw.xinyumall.entity.pojo.CategoryDO;
-import com.wcw.xinyumall.entity.pojo.ProductDO;
-import com.wcw.xinyumall.entity.vo.admin.request.CategoryAddReqVO;
-import com.wcw.xinyumall.entity.vo.admin.request.CategoryStatusReqVO;
-import com.wcw.xinyumall.entity.vo.admin.request.CategoryUpdateReqVO;
-import com.wcw.xinyumall.entity.vo.admin.response.CategoryPageRespVO;
-import com.wcw.xinyumall.entity.vo.admin.response.CategoryRespVO;
-import com.wcw.xinyumall.entity.vo.admin.response.CategoryTreeRespVO;
-import com.wcw.xinyumall.entity.vo.app.response.ChildrenCategoryRespVO;
+import com.wcw.xinyumall.common.utils.RedisUtil;
+import com.wcw.xinyumall.dto.RedisData;
+import com.wcw.xinyumall.entity.CategoryDO;
+import com.wcw.xinyumall.entity.ProductDO;
+import com.wcw.xinyumall.vo.admin.request.CategoryAddReqVO;
+import com.wcw.xinyumall.vo.admin.request.CategoryStatusReqVO;
+import com.wcw.xinyumall.vo.admin.request.CategoryUpdateReqVO;
+import com.wcw.xinyumall.vo.admin.response.CategoryPageRespVO;
+import com.wcw.xinyumall.vo.admin.response.CategoryRespVO;
+import com.wcw.xinyumall.vo.admin.response.CategoryTreeRespVO;
+import com.wcw.xinyumall.vo.app.response.ChildrenCategoryRespVO;
 import com.wcw.xinyumall.mapper.CategoryMapper;
 import com.wcw.xinyumall.service.CategoryService;
 import com.wcw.xinyumall.service.ProductService;
 import jakarta.annotation.Resource;
+import org.apache.rocketmq.spring.core.RocketMQTemplate;
+import org.apache.rocketmq.spring.support.RocketMQHeaders;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 import org.springframework.context.annotation.Lazy;
+import org.springframework.messaging.support.MessageBuilder;
 import org.springframework.stereotype.Service;
 
-import java.util.ArrayList;
-import java.util.HashMap;
+import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
+import java.util.Objects;
+
+import static com.wcw.xinyumall.common.constants.CaffeineConstants.*;
+import static com.wcw.xinyumall.common.constants.RedisConstsants.*;
+import static com.wcw.xinyumall.common.constants.RocketMQConstants.*;
 
 @Service
 public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, CategoryDO> implements CategoryService {
 
     @Lazy
     @Resource
-    private ProductService productService;
+    private ProductService productServiceImpl;
+    @Resource
+    private RedisUtil redisUtil;
+    @Resource
+    private CacheManager cacheManager;
+    @Resource
+    private RocketMQTemplate rocketMQTemplate;
 
     /**
      * 获取子分类
@@ -41,23 +57,45 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, CategoryDO>
      */
     @Override
     public List<ChildrenCategoryRespVO> getChildrenCategory(Long parentId) {
-        CategoryDO categoryParentDO = this.lambdaQuery()
-                .eq(CategoryDO::getId, parentId)
-                .one();
-        if (categoryParentDO==null||categoryParentDO.getDeleted()==1){
-            throw new BusinessException(ResultCodeEnum.CATEGORY_NOT_EXIST);
+        //本地缓存
+        Cache categoryCache = cacheManager.getCache(CATEGORY_CACHE);
+        if (categoryCache!=null){
+            List<ChildrenCategoryRespVO> list = categoryCache.get(CHILDREN_CATEGORY_CACHE_KEY + parentId, List.class);
+            if (list!=null){
+                return list;
+            }
         }
-        if (categoryParentDO.getStatus()==0){
-            throw new BusinessException(ResultCodeEnum.CATEGORY_DISABLE);
+        //redis缓存
+        RedisData<List<ChildrenCategoryRespVO>> redisData = redisUtil.get(REDIS_CHILDREN_CATEGORY_CACHE+ parentId, RedisData.class);
+        if (redisData == null){
+            //异步更新缓存
+            Boolean lock = redisUtil.setnx(CHILDREN_CATEGORY_CACHE_LOCK+ parentId,parentId, CHILDREN_CATEGORY_CACHE_LOCK_EXPIRE, CHILDREN_CATEGORY_CACHE_LOCK_EXPIRE_UNIT);
+            if (lock){
+                updateChildrenCategoryCache(parentId);
+            }
+            throw new BusinessException(ResultCodeEnum.SERVER_BUSY);
         }
-        List<CategoryDO> categorys = this.lambdaQuery()
-                .eq(CategoryDO::getParentId, parentId)
-                .eq(CategoryDO::getDeleted, 0)
-                .eq(CategoryDO::getStatus, 1)
-                .ne(CategoryDO::getId,0)
-                .orderByAsc(CategoryDO::getSort)
-                .list();
-        return BeanUtil.copyToList(categorys, ChildrenCategoryRespVO.class);
+        List<ChildrenCategoryRespVO> list = redisData.getData();
+        if (redisData.getExpireTime().isBefore(LocalDateTime.now())){
+            //异步更新缓存
+            Boolean lock = redisUtil.setnx(CHILDREN_CATEGORY_CACHE_LOCK+ parentId,parentId, CHILDREN_CATEGORY_CACHE_LOCK_EXPIRE, CHILDREN_CATEGORY_CACHE_LOCK_EXPIRE_UNIT);
+            if (lock){
+                updateChildrenCategoryCache(parentId);
+            }
+            if (list == null){
+                throw new BusinessException(ResultCodeEnum.CATEGORY_LEVEL_MAX);
+            }
+            return list;
+        }
+        if (list == null){
+            //防止缓存穿透
+            throw new BusinessException(ResultCodeEnum.CATEGORY_LEVEL_MAX);
+        }
+        //redis存在有效缓存
+        if (categoryCache!=null) {
+            categoryCache.put(CHILDREN_CATEGORY_CACHE_KEY+ parentId, list);
+        }
+        return list;
     }
 
     /**
@@ -92,29 +130,45 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, CategoryDO>
      */
     @Override
     public List<CategoryTreeRespVO> getCategoryTree() {
-        List<CategoryDO> list = this.lambdaQuery()
-                .eq(CategoryDO::getDeleted, 0)
-                .ne(CategoryDO::getId,0)
-                .orderByAsc(CategoryDO::getSort)
-                .list();
-        Map<Long, CategoryTreeRespVO> map = new HashMap<>();
-        for(CategoryDO categoryDO : list){
-            CategoryTreeRespVO categoryTreeRespVO = BeanUtil.copyProperties(categoryDO, CategoryTreeRespVO.class);
-            map.put(categoryDO.getId(), categoryTreeRespVO);
-        }
-        List<CategoryTreeRespVO> categoryTree = new ArrayList<>();
-        for(CategoryDO categoryDO : list){
-            if(categoryDO.getParentId()==0){
-                categoryTree.add(map.get(categoryDO.getId()));
-            }
-            else{
-                CategoryTreeRespVO parent = map.get(categoryDO.getParentId());
-                if(parent!=null){
-                    parent.getChildren().add(map.get(categoryDO.getId()));
-                }
+        //本地缓存
+        Cache categoryCache = cacheManager.getCache(CATEGORY_CACHE);
+        if (categoryCache!=null){
+            List<CategoryTreeRespVO> list = categoryCache.get(CATEGORY_TREE_CACHE_KEY, List.class);
+            if (list!=null){
+                return list;
             }
         }
-        return categoryTree;
+        //redis缓存
+        RedisData<List<CategoryTreeRespVO>> redisData = redisUtil.get(REDIS_CATEGORY_TREE_CACHE, RedisData.class);
+        if (redisData == null){
+            //异步更新缓存
+            Boolean lock = redisUtil.setnx(CATEGORY_TREE_CACHE_LOCK,1, CATEGORY_TREE_CACHE_LOCK_EXPIRE, CATEGORY_TREE_CACHE_LOCK_EXPIRE_UNIT);
+            if (lock){
+                updateCategoryTreeCache();
+            }
+            throw new BusinessException(ResultCodeEnum.SERVER_BUSY);
+        }
+        List<CategoryTreeRespVO> list = redisData.getData();
+        if (redisData.getExpireTime().isBefore(LocalDateTime.now())){
+            //异步更新缓存
+            Boolean lock = redisUtil.setnx(CATEGORY_TREE_CACHE_LOCK,1, CATEGORY_TREE_CACHE_LOCK_EXPIRE, CATEGORY_TREE_CACHE_LOCK_EXPIRE_UNIT);
+            if (lock){
+                updateCategoryTreeCache();
+            }
+            if (list == null){
+                throw new BusinessException(ResultCodeEnum.SERVER_BUSY);
+            }
+            return list;
+        }
+        if (list == null){
+            //防止缓存穿透
+            throw new BusinessException(ResultCodeEnum.SERVER_BUSY);
+        }
+        //redis存在有效缓存
+        if (categoryCache!=null) {
+            categoryCache.put(CATEGORY_TREE_CACHE_KEY,list);
+        }
+        return list;
     }
 
     /**
@@ -124,13 +178,45 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, CategoryDO>
      */
     @Override
     public CategoryRespVO getCategory(Long id) {
-        CategoryDO categoryDO = this.lambdaQuery()
-                .eq(CategoryDO::getId, id)
-                .one();
-        if (categoryDO == null || categoryDO.getDeleted()==1){
-            throw new BusinessException(ResultCodeEnum.CATEGORY_NOT_EXIST);
+        //本地缓存
+        Cache categoryCache = cacheManager.getCache(CATEGORY_CACHE);
+        if (categoryCache!=null){
+            CategoryRespVO categoryRespVO = categoryCache.get(CATEGORY_CACHE_KEY+id, CategoryRespVO.class);
+            if (categoryRespVO!=null){
+                return categoryRespVO;
+            }
         }
-        return BeanUtil.copyProperties(categoryDO, CategoryRespVO.class);
+        //redis缓存
+        RedisData<CategoryRespVO> redisData = redisUtil.get(REDIS_CATEGORY_CACHE+id, RedisData.class);
+        if (redisData == null){
+            //异步更新缓存
+            Boolean lock = redisUtil.setnx(CATEGORY_CACHE_LOCK+id,id, CATEGORY_CACHE_LOCK_EXPIRE, CATEGORY_CACHE_LOCK_EXPIRE_UNIT);
+            if (lock){
+                updateCategoryCache(id);
+            }
+            throw new BusinessException(ResultCodeEnum.SERVER_BUSY);
+        }
+        CategoryRespVO categoryRespVO = redisData.getData();
+        if (redisData.getExpireTime().isBefore(LocalDateTime.now())){
+            //异步更新缓存
+            Boolean lock = redisUtil.setnx(CATEGORY_CACHE_LOCK+id,id, CATEGORY_CACHE_LOCK_EXPIRE, CATEGORY_CACHE_LOCK_EXPIRE_UNIT);
+            if (lock){
+                updateCategoryCache(id);
+            }
+            if (categoryRespVO == null){
+                throw new BusinessException(ResultCodeEnum.SERVER_BUSY);
+            }
+            return categoryRespVO;
+        }
+        if (categoryRespVO == null){
+            //防止缓存穿透
+            throw new BusinessException(ResultCodeEnum.SERVER_BUSY);
+        }
+        //redis存在有效缓存
+        if (categoryCache!=null) {
+            categoryCache.put(CATEGORY_CACHE_KEY+id,categoryRespVO);
+        }
+        return categoryRespVO;
     }
 
     /**
@@ -167,6 +253,13 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, CategoryDO>
         if (!save){
             throw new BusinessException(ResultCodeEnum.CATEGORY_ADD_FAIL);
         }
+        redisUtil.delete(REDIS_CATEGORY_TREE_CACHE);
+        redisUtil.delete(REDIS_CHILDREN_CATEGORY_CACHE+categoryDO.getParentId());
+        Cache cache = cacheManager.getCache(CATEGORY_CACHE);
+        if (cache!=null){
+            cache.evict(CHILDREN_CATEGORY_CACHE_KEY+categoryDO.getParentId());
+            cache.evict(CATEGORY_TREE_CACHE_KEY);
+        }
     }
 
     /**
@@ -201,6 +294,17 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, CategoryDO>
         if(categoryParentDO.getStatus()==0){
             throw new BusinessException(ResultCodeEnum.CATEGORY_FATHER_DISABLE);
         }
+        if (Objects.equals(parentId, categoryId)) {
+            throw new BusinessException(ResultCodeEnum.CATEGORY_LEVEL_ERROR);
+        }
+
+        if (categoryParentDO.getPath().contains("/" + categoryId + "/")) {
+            throw new BusinessException(ResultCodeEnum.CATEGORY_LEVEL_ERROR);
+        }
+
+        if (categoryParentDO.getLevel() >= 3) {
+            throw new BusinessException(ResultCodeEnum.CATEGORY_LEVEL_MAX);
+        }
         CategoryDO categoryUpdateDO = BeanUtil.copyProperties(categoryUpdateReqVO, CategoryDO.class);
         categoryUpdateDO.setLevel(categoryParentDO.getLevel()+1);
         categoryUpdateDO.setPath(categoryParentDO.getPath()+"/"+categoryParentDO.getId());
@@ -208,6 +312,15 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, CategoryDO>
         boolean update = this.updateById(categoryUpdateDO);
         if (!update){
             throw new BusinessException(ResultCodeEnum.CATEGORY_UPDATE_FAIL);
+        }
+        redisUtil.delete(REDIS_CATEGORY_TREE_CACHE);
+        redisUtil.delete(REDIS_CHILDREN_CATEGORY_CACHE+categoryDO.getParentId());
+        redisUtil.delete(REDIS_CATEGORY_CACHE+categoryId);
+        Cache cache = cacheManager.getCache(CATEGORY_CACHE);
+        if (cache!=null){
+            cache.evict(CHILDREN_CATEGORY_CACHE_KEY+categoryDO.getParentId());
+            cache.evict(CATEGORY_TREE_CACHE_KEY);
+            cache.evict(CATEGORY_CACHE_KEY+categoryId);
         }
     }
 
@@ -229,12 +342,29 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, CategoryDO>
             if(categoryDO.getStatus()==1){
                 throw new BusinessException(ResultCodeEnum.CATEGORY_ENABLE);
             }
+            CategoryDO fatherDO = this.lambdaQuery()
+                    .eq(CategoryDO::getId, categoryDO.getParentId())
+                    .eq(CategoryDO::getDeleted, 0)
+                    .eq(CategoryDO::getStatus, 1)
+                    .one();
+            if (fatherDO==null){
+                throw new BusinessException(ResultCodeEnum.CATEGORY_FATHER_DISABLE);
+            }
             boolean update = this.lambdaUpdate()
                     .eq(CategoryDO::getId, categoryId)
                     .set(CategoryDO::getStatus, 1)
                     .update();
             if (!update){
                 throw new BusinessException(ResultCodeEnum.CATEGORY_UPDATE_FAIL);
+            }
+            redisUtil.delete(REDIS_CATEGORY_TREE_CACHE);
+            redisUtil.delete(REDIS_CHILDREN_CATEGORY_CACHE+categoryDO.getParentId());
+            redisUtil.delete(REDIS_CATEGORY_CACHE+categoryId);
+            Cache cache = cacheManager.getCache(CATEGORY_CACHE);
+            if (cache!=null){
+                cache.evict(CHILDREN_CATEGORY_CACHE_KEY+categoryDO.getParentId());
+                cache.evict(CATEGORY_TREE_CACHE_KEY);
+                cache.evict(CATEGORY_CACHE_KEY+categoryId);
             }
         }
         else{
@@ -250,7 +380,7 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, CategoryDO>
             if (!list.isEmpty()){
                 throw new BusinessException(ResultCodeEnum.CATEGORY_CHILD_ENABLE);
             }
-            List<ProductDO> products= productService.lambdaQuery()
+            List<ProductDO> products= productServiceImpl.lambdaQuery()
                     .eq(ProductDO::getCategoryId, categoryId)
                     .eq(ProductDO::getDeleted, 0)
                     .eq(ProductDO::getStatus, 1)
@@ -264,6 +394,15 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, CategoryDO>
                     .update();
             if (!update){
                 throw new BusinessException(ResultCodeEnum.CATEGORY_UPDATE_FAIL);
+            }
+            redisUtil.delete(REDIS_CATEGORY_TREE_CACHE);
+            redisUtil.delete(REDIS_CHILDREN_CATEGORY_CACHE+categoryDO.getParentId());
+            redisUtil.delete(REDIS_CATEGORY_CACHE+categoryId);
+            Cache cache = cacheManager.getCache(CATEGORY_CACHE);
+            if (cache!=null){
+                cache.evict(CHILDREN_CATEGORY_CACHE_KEY+categoryDO.getParentId());
+                cache.evict(CATEGORY_TREE_CACHE_KEY);
+                cache.evict(CATEGORY_CACHE_KEY+categoryId);
             }
         }
     }
@@ -288,7 +427,7 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, CategoryDO>
         if (!list.isEmpty()){
             throw new BusinessException(ResultCodeEnum.CATEGORY_CHILD_EXIST);
         }
-        List<ProductDO> products = productService.lambdaQuery()
+        List<ProductDO> products = productServiceImpl.lambdaQuery()
                 .eq(ProductDO::getCategoryId, categoryId)
                 .eq(ProductDO::getDeleted, 0)
                 .list();
@@ -302,5 +441,47 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, CategoryDO>
         if (!update){
             throw new BusinessException(ResultCodeEnum.CATEGORY_DELETE_FAIL);
         }
+        redisUtil.delete(REDIS_CATEGORY_TREE_CACHE);
+        redisUtil.delete(REDIS_CHILDREN_CATEGORY_CACHE+categoryDO.getParentId());
+        redisUtil.delete(REDIS_CATEGORY_CACHE+categoryId);
+        Cache cache = cacheManager.getCache(CATEGORY_CACHE);
+        if (cache!=null){
+            cache.evict(CHILDREN_CATEGORY_CACHE_KEY+categoryDO.getParentId());
+            cache.evict(CATEGORY_TREE_CACHE_KEY);
+            cache.evict(CATEGORY_CACHE_KEY+categoryId);
+        }
+    }
+
+    private void updateChildrenCategoryCache(Long parentId){
+        rocketMQTemplate.syncSend(
+                CATEGORY_TOPIC + ':' + CHILDREN_CATEGORY_CACHE_UPDATE_TAG,
+                MessageBuilder
+                        .withPayload(parentId)
+                        .setHeader(RocketMQHeaders.KEYS, parentId)
+                        .build(),
+                5000
+        );
+    }
+
+    private void updateCategoryTreeCache(){
+        rocketMQTemplate.syncSend(
+                CATEGORY_TOPIC + ':' + CATEGORY_TREE_CACHE_UPDATE_TAG,
+                MessageBuilder
+                        .withPayload("categoryTree")
+                        .setHeader(RocketMQHeaders.KEYS, "categoryTree")
+                        .build(),
+                5000
+        );
+    }
+
+    private void updateCategoryCache(Long categoryId){
+        rocketMQTemplate.syncSend(
+                CATEGORY_TOPIC + ':' + CATEGORY_CACHE_UPDATE_TAG,
+                MessageBuilder
+                        .withPayload(categoryId)
+                        .setHeader(RocketMQHeaders.KEYS, categoryId)
+                        .build(),
+                5000
+        );
     }
 }
