@@ -3,6 +3,7 @@ package com.wcw.xinyumall.warm;
 import com.wcw.xinyumall.common.utils.RedisUtil;
 import com.wcw.xinyumall.entity.ProductDO;
 import com.wcw.xinyumall.mapper.ProductMapper;
+import com.wcw.xinyumall.service.StockTaskService;
 import jakarta.annotation.Resource;
 import org.redisson.api.RBloomFilter;
 import org.redisson.api.RedissonClient;
@@ -23,6 +24,8 @@ public class ProductWarmUpRunner implements ApplicationRunner {
     private RedissonClient redissonClient;
     @Resource
     private ProductMapper productMapper;
+    @Resource
+    private StockTaskService stockTaskServiceImpl;
     @Autowired
     private RedisUtil redisUtil;
 
@@ -36,7 +39,7 @@ public class ProductWarmUpRunner implements ApplicationRunner {
             //布隆过滤器
             bloomFilter.add(product.getId());
             //库存缓存预热
-            redisUtil.set(PRODUCT_STOCK + product.getId(), product.getStock());
+            redisUtil.set(PRODUCT_STOCK + product.getId(),stockTaskServiceImpl.stockRebuild(product.getId()));
         }
     }
 }

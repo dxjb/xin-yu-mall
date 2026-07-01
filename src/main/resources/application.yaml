@@ -43,3 +43,6 @@ redis:
   port: ${REDIS_PORT:6379}
   password: ${REDIS_PASSWORD:}
   database: ${REDIS_DATABASE:0}
+
+agent:
+  base-url: http://localhost:8000

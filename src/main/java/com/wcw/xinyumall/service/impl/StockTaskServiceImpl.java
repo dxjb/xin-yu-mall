@@ -126,7 +126,7 @@ public class StockTaskServiceImpl implements StockTaskService {
         LambdaQueryWrapper<StockDeductLogDO> deductWrapper = new LambdaQueryWrapper<>();
         deductWrapper.eq(StockDeductLogDO::getOrderNo, orderNo);
         StockDeductLogDO deductLog = stockDeductLogMapper.selectOne(deductWrapper);
-        if (deductLog == null || deductLog.getStatus() == 1 || deductLog.getStatus() == 2) {
+        if (deductLog == null || deductLog.getStatus() !=0) {
             return false;
         }
         RLock lock = redissonClient.getLock(STOCK_UPDATE_TASK_LOCK + deductLog.getDeductNo());

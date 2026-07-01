@@ -42,6 +42,10 @@ public class StockDeductTask {
             for (String failNo : failNos) {
                 StockTaskMessage msg = null;
                 try {
+                    Integer restore = stockDeductLogMapper.restoreFailLog(failNo);
+                    if (restore == 0) {
+                        throw new RuntimeException("库存扣减任务恢复失败");
+                    }
                     msg = redisUtil.get(TASK_PRODUCT_STOCK + failNo, StockTaskMessage.class);
                     if (msg == null) {
                         String json = stockDeductLogMapper.selectMessageBodyByNo(failNo);
@@ -50,7 +54,7 @@ public class StockDeductTask {
                     }
                     stockTaskServiceImpl.resendDeduction(msg);
                 } catch (Exception e) {
-                    log.warn("库存扣减任务{}发送失败", failNo, e);
+                    log.warn("库存扣减任务{}恢复失败", failNo, e);
                 }
             }
         } catch (Exception e) {
@@ -63,7 +67,7 @@ public class StockDeductTask {
     @Scheduled(fixedRate = 1000 * 60 * 60 * 24 * 7)
     public void clearSuccessfulDeductLog() {
         log.info("开始清理成功的库存扣减任务");
-        stockDeductLogMapper.deleteSuccessLog();
+        stockDeductLogMapper.deleteSuccessLog(LocalDateTime.now().minusDays(7));
     }
 
     @Scheduled(fixedDelay = 1000 * 60 * 10)

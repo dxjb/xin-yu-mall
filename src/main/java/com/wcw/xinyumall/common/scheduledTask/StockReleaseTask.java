@@ -42,6 +42,7 @@ public class StockReleaseTask {
             for (String failNo : failNos) {
                 StockTaskMessage msg =null;
                 try {
+                    stockReleaseLogMapper.restoreFailLog(failNo);
                     msg = redisUtil.get(TASK_PRODUCT_STOCK + failNo, StockTaskMessage.class);
                     if (msg == null) {
                         String json = stockReleaseLogMapper.selectMessageBodyByNo(failNo);
@@ -63,7 +64,7 @@ public class StockReleaseTask {
     @Scheduled(fixedRate = 1000 * 60 * 60 * 24 * 7)
     public void clearSuccessfulReleaseLog() {
         log.info("开始清理成功的库存释放任务");
-        stockReleaseLogMapper.deleteSuccessLog();
+        stockReleaseLogMapper.deleteSuccessLog(LocalDateTime.now().minusDays(7));
     }
 
     @Scheduled(fixedDelay = 1000 * 60 * 10)

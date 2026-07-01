@@ -39,7 +39,7 @@ public class StockReleaseConsumer implements RocketMQListener<StockTaskMessage> 
     public void onMessage(StockTaskMessage msg) {
         String releaseNo = msg.getSerialNo();
         StockReleaseLogDO releaseLog = stockReleaseLogMapper.selectDO(releaseNo);
-        if (releaseLog == null || releaseLog.getStatus() == 1 || releaseLog.getStatus() == 2) {
+        if (releaseLog == null || releaseLog.getStatus() !=0) {
             return;
         }
         RLock lock = redissonClient.getLock(STOCK_UPDATE_TASK_LOCK + releaseLog.getReleaseNo());
@@ -47,7 +47,7 @@ public class StockReleaseConsumer implements RocketMQListener<StockTaskMessage> 
         try {
             Integer lockResult = stockReleaseLogMapper.releaseLock(releaseNo);
             if (lockResult == 0) {
-                return;
+                throw new RuntimeException("库存释放失败");
             }
             if (stockTaskServiceImpl.releaseOffsetDeduct(releaseLog.getOrderNo(), releaseNo,msg.getProductIds().size())) {
                 return;

@@ -9,6 +9,7 @@ import com.wcw.xinyumall.common.result.PageResult;
 import com.wcw.xinyumall.common.enums.ResultCodeEnum;
 import com.wcw.xinyumall.common.exception.BusinessException;
 import com.wcw.xinyumall.common.message.StockTaskMessage;
+import com.wcw.xinyumall.dto.OrderCreateTransactionContext;
 import com.wcw.xinyumall.common.utils.ContextUtil;
 import com.wcw.xinyumall.common.utils.RedisUtil;
 import com.wcw.xinyumall.entity.*;
@@ -19,6 +20,9 @@ import com.wcw.xinyumall.service.*;
 import com.wcw.xinyumall.vo.app.response.*;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.rocketmq.client.producer.LocalTransactionState;
+import org.apache.rocketmq.client.producer.SendStatus;
+import org.apache.rocketmq.client.producer.TransactionSendResult;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.apache.rocketmq.spring.support.RocketMQHeaders;
 import org.redisson.api.RLock;
@@ -204,10 +208,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, OrderDO> implemen
             );
             script.setResultType(Long.class);
             //核心优化:读写锁防止redis扣减与数据库扣减不一致,导致重建数据异常
-            for(Long productId: productIds) {
-                RLock rLock = redissonClient.getReadWriteLock(STOCK_REBUILD_LOCK + productId).readLock();
-                rLock.lock();
-            }
+            List<RLock> stockRebuildLocks = lockStockRebuildReadLocks(productIds);
             try {
                 Long luaResult = (Long)redisUtil.lua(script,keys,args);
                 if(luaResult == 0L){
@@ -229,10 +230,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, OrderDO> implemen
             } catch (BusinessException e) {
                 throw  e;
             } finally {
-                for (Long productId:productIds){
-                    RLock rLock = redissonClient.getReadWriteLock(STOCK_REBUILD_LOCK + productId).readLock();
-                    rLock.unlock();
-                }
+                unlockReverse(stockRebuildLocks);
             }
             return orderNo;
         } catch (Exception e) {
@@ -397,9 +395,8 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, OrderDO> implemen
                 keys.add(PRODUCT_STOCK+orderItemDO.getProductId());
                 args.add(orderItemDO.getProductCount().toString());
                 productIds.add(orderItemDO.getProductId());
-                RLock rLock = redissonClient.getReadWriteLock(STOCK_REBUILD_LOCK + orderItemDO.getProductId()).readLock();
-                rLock.lock();
             }
+            List<RLock> stockRebuildLocks = lockStockRebuildReadLocks(productIds);
             try {
                 boolean update = this.lambdaUpdate()
                         .eq(OrderDO::getId, orderDO.getId())
@@ -417,10 +414,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, OrderDO> implemen
             } catch (BusinessException e) {
                 throw new RuntimeException(e);
             } finally {
-                for(OrderItemDO orderItemDO:orderItemDOS){
-                    RLock rLock = redissonClient.getReadWriteLock(STOCK_REBUILD_LOCK + orderItemDO.getProductId()).readLock();
-                    rLock.unlock();
-                }
+                unlockReverse(stockRebuildLocks);
             }
         } catch (Exception e) {
             log.warn("订单取消失败",e);
@@ -435,79 +429,64 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, OrderDO> implemen
 
     /**
      * 创建订单,扣除库存,清除购物车事务方法
-     * @param orderDO 订单信息
-     * @param products 商品信息
-     * @param shoppingCartIds 购物车id
-     * @param productIdCountMap 商品数量
+     *
      */
-    @Transactional
-    public void createOrderTransaction(OrderDO orderDO,List<ProductDO> products,List<Long> shoppingCartIds,HashMap<Long, Integer> productIdCountMap,List<Long> productIds,List<String> counts) {
-        //任务唯一流水号
-        String deductNo = IdUtil.getSnowflakeNextIdStr();
-
-        StockTaskMessage stockTaskMessage = new StockTaskMessage(productIds,counts,deductNo);
-        StockDeductLogDO stockDeductLogDO = new StockDeductLogDO();
-        stockDeductLogDO.setDeductNo(deductNo);
-        stockDeductLogDO.setStatus(0);
-        stockDeductLogDO.setTryCount(0);
-        stockDeductLogDO.setMessageBody(JSON.toJSONString(stockTaskMessage));
-        //保存订单号如果库存不足人工介入取消订单
-        stockDeductLogDO.setOrderNo(orderDO.getOrderNo());
-        //插入扣库存流水日志
-        int result = stockDeductLogMapper.insert(stockDeductLogDO);
-        if (result==0){
-            throw new BusinessException(ResultCodeEnum.ORDER_CREATE_FAIL);
-        }
+    private List<RLock> lockStockRebuildReadLocks(List<Long> productIds) {
+        List<RLock> locks = new ArrayList<>();
+        List<Long> sortedProductIds = productIds.stream()
+                .distinct()
+                .sorted()
+                .toList();
         try {
-            //保存补偿上下文信息
-            redisUtil.set(TASK_PRODUCT_STOCK+deductNo, stockTaskMessage,TASK_PRODUCT_STOCK_TIME,TASK_PRODUCT_STOCK_TIME_UNIT);
-            //发送mq消息
-            rocketMQTemplate.syncSend(
-                    INVENTORY_TOPIC+':'+STOCK_DEDUCT_TAG,
-                    MessageBuilder
-                            .withPayload(stockTaskMessage)
-                            .setHeader(RocketMQHeaders.KEYS,
-                                    stockTaskMessage.getSerialNo())
-                            .build(),
-                    5000
-            );
-        } catch (Exception e) {
-            log.warn("库存扣减任务{}发送失败!",stockTaskMessage.getSerialNo(),e);
-        }
-        //创建订单
-        boolean save = this.save(orderDO);
-        if (!save) {
-            throw new BusinessException(ResultCodeEnum.ORDER_CREATE_FAIL);
-        }
-        for (ProductDO productDO : products) {
-            //创建商品库存日志
-            ProductStockLogDO productStockLogDO = new ProductStockLogDO();
-            productStockLogDO.setSerialNo(deductNo);
-            productStockLogDO.setProductId(productDO.getId());
-            productStockLogDO.setCount(-productIdCountMap.get(productDO.getId()));
-            productStockLogDO.setStatus(0);
-            int insert = productStockLogMapper.insert(productStockLogDO);
-            //创建订单项
-            OrderItemDO orderItemDO = new OrderItemDO();
-            orderItemDO.setOrderId(orderDO.getId());
-            orderItemDO.setProductId(productDO.getId());
-            orderItemDO.setProductName(productDO.getName());
-            orderItemDO.setProductPrice(productDO.getPrice());
-            orderItemDO.setProductCount(productIdCountMap.get(productDO.getId()));
-            orderItemDO.setTotalPrice(productDO.getPrice().multiply(new BigDecimal(orderItemDO.getProductCount())));
-            orderItemDO.setProductCover(productDO.getCover());
-            boolean save1 = orderItemServiceImpl.save(orderItemDO);
-            if (!save1||insert==0) {
-                throw new BusinessException(ResultCodeEnum.ORDER_CREATE_FAIL);
+            for (Long productId : sortedProductIds) {
+                RLock lock = redissonClient.getReadWriteLock(STOCK_REBUILD_LOCK + productId).readLock();
+                lock.lock();
+                locks.add(lock);
             }
-        }
-        //删除购物车
-        boolean removeByIds = shoppingCartServiceImpl.removeByIds(shoppingCartIds);
-        if (!removeByIds) {
-            throw new BusinessException(ResultCodeEnum.ORDER_CREATE_FAIL);
+            return locks;
+        } catch (RuntimeException e) {
+            unlockReverse(locks);
+            throw e;
         }
     }
 
+    private void unlockReverse(List<RLock> locks) {
+        for (int i = locks.size() - 1; i >= 0; i--) {
+            locks.get(i).unlock();
+        }
+    }
+
+    public void createOrderTransaction(OrderDO orderDO,List<ProductDO> products,List<Long> shoppingCartIds,HashMap<Long, Integer> productIdCountMap,List<Long> productIds,List<String> counts) {
+        String deductNo = IdUtil.getSnowflakeNextIdStr();
+        StockTaskMessage stockTaskMessage = new StockTaskMessage(productIds,counts,deductNo);
+        OrderCreateTransactionContext transactionContext = new OrderCreateTransactionContext(
+                orderDO,
+                products,
+                shoppingCartIds,
+                productIdCountMap,
+                stockTaskMessage
+        );
+        TransactionSendResult sendResult;
+        try {
+            sendResult = rocketMQTemplate.sendMessageInTransaction(
+                    INVENTORY_TOPIC + ':' + STOCK_DEDUCT_TAG,
+                    MessageBuilder
+                            .withPayload(stockTaskMessage)
+                            .setHeader(RocketMQHeaders.KEYS, stockTaskMessage.getSerialNo())
+                            .build(),
+                    transactionContext
+            );
+        } catch (Exception e) {
+            log.warn("stock deduct transaction message {} send failed", stockTaskMessage.getSerialNo(), e);
+            throw new BusinessException(ResultCodeEnum.ORDER_CREATE_FAIL);
+        }
+
+        if (sendResult == null || sendResult.getSendStatus() != SendStatus.SEND_OK
+                || sendResult.getLocalTransactionState() != LocalTransactionState.COMMIT_MESSAGE) {
+            log.warn("stock deduct transaction message {} not committed, sendResult={}", stockTaskMessage.getSerialNo(), sendResult);
+            throw new BusinessException(ResultCodeEnum.ORDER_CREATE_FAIL);
+        }
+    }
     /**
      * redis库存补偿
      * @param keys 库存key

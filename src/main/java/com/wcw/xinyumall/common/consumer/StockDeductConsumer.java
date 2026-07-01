@@ -1,5 +1,6 @@
 package com.wcw.xinyumall.common.consumer;
 
+import com.wcw.xinyumall.common.exception.BusinessException;
 import com.wcw.xinyumall.common.message.StockTaskMessage;
 import com.wcw.xinyumall.entity.StockDeductLogDO;
 import com.wcw.xinyumall.mapper.StockDeductLogMapper;
@@ -39,7 +40,7 @@ public class StockDeductConsumer implements RocketMQListener<StockTaskMessage> {
     public void onMessage(StockTaskMessage msg) {
         String deductNo = msg.getSerialNo();
         StockDeductLogDO deductLog = stockDeductLogMapper.selectDO(deductNo);
-        if (deductLog == null || deductLog.getStatus() == 1 || deductLog.getStatus() == 2) {
+        if (deductLog == null || deductLog.getStatus() !=0) {
             return;
         }
 
@@ -48,7 +49,7 @@ public class StockDeductConsumer implements RocketMQListener<StockTaskMessage> {
         try {
             Integer lockResult = stockDeductLogMapper.deductLock(deductNo);
             if (lockResult == 0) {
-                return;
+                throw new RuntimeException("库存扣减失败");
             }
             List<Long> productIds = msg.getProductIds();
             List<String> counts = msg.getCounts();

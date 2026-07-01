@@ -10,16 +10,18 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 public interface StockDeductLogMapper extends BaseMapper<StockDeductLogDO> {
-    @Update("update stock_deduct_log set try_count=try_count+1 where deduct_no = #{deductNo} and status = 0 and try_count<20")
+    @Update("update stock_deduct_log set try_count=try_count+1,status=2 where deduct_no = #{deductNo} and status = 0 and try_count<20")
     Integer deductLock(String deductNo);
-    @Update("update stock_deduct_log set status = 1 where deduct_no=#{deductNo} and status = 0")
+    @Update("update stock_deduct_log set status = 1 where deduct_no=#{deductNo} and status = 2")
     Integer deductSuccess(String deductNo);
     @Select("select * from stock_deduct_log where deduct_no=#{deductNo}")
     StockDeductLogDO selectDO(String deductNo);
-    @Select("select deduct_no from stock_deduct_log where status = 0 and update_time<#{experiedTime} limit #{limit}")
+    @Select("select deduct_no from stock_deduct_log where status in (0,2) and update_time<#{experiedTime} limit #{limit}")
     List<String> getFailLog(LocalDateTime experiedTime, Long  limit);
-    @Delete("delete from stock_deduct_log where status = 1")
-    Integer deleteSuccessLog();
+    @Update("update stock_deduct_log set status = 0 where deduct_no=#{deductNo}")
+    Integer restoreFailLog(String deductNo);
+    @Delete("delete from stock_deduct_log where status = 1 and update_time<#{experiedTime}")
+    Integer deleteSuccessLog(LocalDateTime experiedTime);
     @Select("select message_body from stock_deduct_log where deduct_no=#{deductNo}")
     String selectMessageBodyByNo(String deductNo);
     @Select("select deduct_no from stock_deduct_log where status = 0 and try_count>=20 limit #{limit}")

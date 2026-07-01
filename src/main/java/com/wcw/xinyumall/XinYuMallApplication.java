@@ -4,11 +4,13 @@ import io.github.cdimascio.dotenv.Dotenv;
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.cloud.openfeign.EnableFeignClients;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 @MapperScan("com.wcw.xinyumall.mapper")
 @SpringBootApplication
 @EnableScheduling
+@EnableFeignClients
 public class XinYuMallApplication {
 
     static {

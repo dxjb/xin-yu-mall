@@ -90,6 +90,14 @@ public enum ResultCodeEnum {
     PAY_AMOUNT_ERROR(7006, "支付金额错误"),
     ORDER_EXPIRED(7007, "订单已过期"),
 
+    // ===== 智能业务错误 =====
+    CHAT_SESSION_ADD_FAIL(8001, "会话添加失败"),
+    CHAT_SESSION_NOT_EXIST(8002, "会话不存在"),
+    CHAT_SESSION_DELETED(8003, "会话已删除"),
+    CHAT_SESSION_DELETE_FAIL(8004, "会话删除失败"),
+    CHAT_SESSION_UPDATE_FAIL(8005, "会话标题修改失败"),
+    CHAT_ERROR(8006, "对话出现异常"),
+
 
     // ===== 系统错误 =====
     SERVER_BUSY(500, "服务器繁忙，请稍后再试");

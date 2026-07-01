@@ -85,9 +85,8 @@ public class OrderTaskServiceImpl implements OrderTaskService {
             keys.add(PRODUCT_STOCK+orderItemDO.getProductId());
             args.add(orderItemDO.getProductCount().toString());
             productIds.add(orderItemDO.getProductId());
-            RLock rlock = redissonClient.getReadWriteLock(STOCK_REBUILD_LOCK + orderItemDO.getProductId()).readLock();
-            rlock.lock();
         }
+        List<RLock> stockRebuildLocks = lockStockRebuildReadLocks(productIds);
         try {
             LambdaUpdateWrapper<OrderDO> updateWrapper = new LambdaUpdateWrapper<>();
             updateWrapper
@@ -106,10 +105,7 @@ public class OrderTaskServiceImpl implements OrderTaskService {
         } catch (RuntimeException e) {
             throw new RuntimeException(e);
         } finally {
-            for (OrderItemDO orderItemDO:orderItemDOS){
-                RLock rLock = redissonClient.getReadWriteLock(STOCK_REBUILD_LOCK + orderItemDO.getProductId()).readLock();
-                rLock.unlock();
-            }
+            unlockReverse(stockRebuildLocks);
         }
     }
 
@@ -118,6 +114,31 @@ public class OrderTaskServiceImpl implements OrderTaskService {
      * @param keys 库存key
      * @param args 库存数量
      */
+    private List<RLock> lockStockRebuildReadLocks(List<Long> productIds) {
+        List<RLock> locks = new ArrayList<>();
+        List<Long> sortedProductIds = productIds.stream()
+                .distinct()
+                .sorted()
+                .toList();
+        try {
+            for (Long productId : sortedProductIds) {
+                RLock lock = redissonClient.getReadWriteLock(STOCK_REBUILD_LOCK + productId).readLock();
+                lock.lock();
+                locks.add(lock);
+            }
+            return locks;
+        } catch (RuntimeException e) {
+            unlockReverse(locks);
+            throw e;
+        }
+    }
+
+    private void unlockReverse(List<RLock> locks) {
+        for (int i = locks.size() - 1; i >= 0; i--) {
+            locks.get(i).unlock();
+        }
+    }
+
     private void redisStockCompensate(List<String> keys, List<String> args){
         DefaultRedisScript<Long> compensate = new DefaultRedisScript<>();
         compensate.setScriptText(

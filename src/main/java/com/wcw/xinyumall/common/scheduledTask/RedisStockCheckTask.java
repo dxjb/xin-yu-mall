@@ -40,7 +40,7 @@ public class RedisStockCheckTask {
                 try {
                     boolean result = redisUtil.hasKey(REDIS_STOCK_REBUILD_CURSOR);
                     if (!result){
-                        redisUtil.set(REDIS_STOCK_REBUILD_CURSOR,0,15, TimeUnit.HOURS);
+                        redisUtil.set(REDIS_STOCK_REBUILD_CURSOR,-100,15, TimeUnit.HOURS);
                     }
                     cursor = redisUtil.get(REDIS_STOCK_REBUILD_CURSOR,Integer.class);
                     redisUtil.increment(REDIS_STOCK_REBUILD_CURSOR,100);
